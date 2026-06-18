@@ -17,7 +17,15 @@ const ADMIN_NAV_ITEMS: AdminNavItem[] = [
   { path: '/config', label: 'Configuration' },
 ];
 
-export default function Sidebar() {
+interface SidebarProps {
+  /** Whether the sidebar is shown. On desktop this toggles the inline column; on
+   *  mobile it controls the slide-in overlay drawer. */
+  open: boolean;
+  /** Called after a navigation action so the parent can close the drawer on mobile. */
+  onNavigate: () => void;
+}
+
+export default function Sidebar({ open, onNavigate }: SidebarProps) {
   const { user } = useAuth();
   const { isAdminUnlocked, lockAdmin } = useAdminAccess();
   const location = useLocation();
@@ -63,7 +71,12 @@ export default function Sidebar() {
 
   return (
     <>
-      <aside className="w-56 bg-sidebar text-white flex flex-col shrink-0">
+      <aside
+        className={`w-56 bg-sidebar text-white flex flex-col shrink-0 overflow-y-auto
+          fixed inset-y-0 left-0 top-16 z-40 transition-transform duration-200 ease-in-out
+          md:static md:top-0 md:z-auto md:translate-x-0 md:transition-none
+          ${open ? 'translate-x-0' : '-translate-x-full md:hidden'}`}
+      >
         <div className="p-4 border-b border-sidebar-hover">
           <p className="text-xs text-gray-400 uppercase tracking-wider">Navigation</p>
         </div>
@@ -72,6 +85,7 @@ export default function Sidebar() {
           {/* Scan — always visible */}
           <NavLink
             to="/scan"
+            onClick={onNavigate}
             className={({ isActive }) =>
               `block px-4 py-3 text-sm transition-colors ${
                 isActive && !isOnAdminPage
@@ -112,6 +126,7 @@ export default function Sidebar() {
                     <NavLink
                       key={item.path}
                       to={item.path}
+                      onClick={onNavigate}
                       className={({ isActive }) =>
                         `block pl-8 pr-4 py-2.5 text-sm transition-colors ${
                           isActive

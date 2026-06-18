@@ -2,6 +2,29 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* ── Mobile safety: prevent accidental horizontal scroll ── */
+html,
+body,
+#root {
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+/* ── Global font scale ──
+   Tailwind text and spacing utilities are rem-based, so bumping the root
+   font-size scales the whole UI (text plus padding/margins) proportionally —
+   a uniform "zoom" without breaking any layout. Default browser root is 16px;
+   112.5% = 18px. Kept slightly smaller on very narrow phones to avoid crowding. */
+html {
+  font-size: 112.5%;
+}
+
+@media (max-width: 380px) {
+  html {
+    font-size: 106.25%; /* 17px */
+  }
+}
+
 @theme {
   --color-primary: #3B82F6;
   --color-primary-dark: #2563EB;

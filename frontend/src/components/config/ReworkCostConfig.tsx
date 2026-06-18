@@ -84,6 +84,7 @@ export default function ReworkCostConfig() {
       )}
 
       <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden dark:bg-gray-800 dark:border-gray-700">
+        <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
             <tr className="bg-gray-50 text-xs font-medium text-gray-500 uppercase tracking-wider dark:bg-gray-700 dark:text-gray-300">
@@ -168,6 +169,7 @@ export default function ReworkCostConfig() {
             )}
           </tbody>
         </table>
+        </div>
       </div>
     </div>
   );

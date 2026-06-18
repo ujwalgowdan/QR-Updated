@@ -48,7 +48,7 @@ export default function UserProfileDropdown() {
 
       {open && (
         <div
-          className="absolute right-0 top-full mt-1 w-56 bg-white dark:bg-gray-800 rounded-md shadow-lg border border-gray-200 dark:border-gray-700 py-1 z-50"
+          className="absolute right-0 top-full mt-1 w-56 max-w-[calc(100vw-1rem)] bg-white dark:bg-gray-800 rounded-md shadow-lg border border-gray-200 dark:border-gray-700 py-1 z-50"
           onClick={(e) => e.stopPropagation()}
         >
           <div className="px-4 py-3 border-b border-gray-100 dark:border-gray-700">

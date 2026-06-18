@@ -486,7 +486,7 @@ export default function ScanPage() {
       <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-5 space-y-5">
 
         {/* Top row: Stage (left) + Product Selection (right) */}
-        <div className="flex gap-6 items-start">
+        <div className="flex flex-col lg:flex-row gap-4 lg:gap-6 items-start">
 
           {/* LEFT: Production Stage */}
           <div className="flex-1 min-w-0">
@@ -517,7 +517,7 @@ export default function ScanPage() {
           </div>
 
           {/* RIGHT: Product Selection & Targets */}
-          <div className="w-72 shrink-0">
+          <div className="w-full lg:w-72 lg:shrink-0">
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
               Product Selection &amp; Targets
             </label>

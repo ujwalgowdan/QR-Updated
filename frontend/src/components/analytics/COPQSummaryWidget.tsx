@@ -9,7 +9,7 @@ export default function COPQSummaryWidget({ copq }: COPQSummaryWidgetProps) {
     <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-5">
       <h3 className="text-base font-medium text-gray-700 dark:text-gray-200 mb-4">Cost of Poor Quality</h3>
 
-      <div className="grid grid-cols-2 gap-4 mb-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
         <div className="bg-red-50 dark:bg-red-900/20 rounded-md p-3">
           <p className="text-2xl font-bold text-red-700 dark:text-red-400">
             {copq.currency} {copq.total_copq.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}

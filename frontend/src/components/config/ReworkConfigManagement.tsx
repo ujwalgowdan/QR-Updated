@@ -313,6 +313,7 @@ export default function ReworkConfigManagement() {
 
                 {/* Rework types table */}
                 {configs.length > 0 ? (
+                  <div className="overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead>
                       <tr className="text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase border-b dark:border-gray-700">
@@ -336,6 +337,7 @@ export default function ReworkConfigManagement() {
                       ))}
                     </tbody>
                   </table>
+                  </div>
                 ) : (
                   <p className="text-xs text-gray-400 dark:text-gray-500 text-center py-4">
                     No rework types in this category. Click "+ Add Rework Type" to create one.

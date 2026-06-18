@@ -34,8 +34,9 @@ export default function QualityStatsChart({ stats }: QualityStatsChartProps) {
   return (
     <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-5">
       <h3 className="text-base font-medium text-gray-700 dark:text-gray-200 mb-2">Quality Statistics</h3>
-      <div className="flex items-center gap-6">
-        <ResponsiveContainer width="50%" height={180}>
+      <div className="flex flex-col sm:flex-row items-center gap-6">
+        <div className="w-full sm:w-1/2">
+        <ResponsiveContainer width="100%" height={180}>
           <PieChart>
             <Pie
               data={data}
@@ -54,6 +55,7 @@ export default function QualityStatsChart({ stats }: QualityStatsChartProps) {
             <Legend />
           </PieChart>
         </ResponsiveContainer>
+        </div>
         <div className="flex-1 space-y-3">
           <div>
             <p className="text-2xl font-bold text-gray-800 dark:text-gray-100">{stats.total_scans}</p>

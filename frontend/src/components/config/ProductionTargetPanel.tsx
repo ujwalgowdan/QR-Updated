@@ -69,8 +69,8 @@ export default function ProductionTargetPanel() {
       </p>
 
       <div className="divide-y divide-gray-200 dark:divide-gray-700 border border-gray-200 dark:border-gray-700 rounded-lg overflow-hidden">
-        {/* Table header */}
-        <div className="grid grid-cols-12 gap-4 px-4 py-2 bg-gray-50 dark:bg-gray-800 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide">
+        {/* Table header — hidden on mobile, where rows stack as cards */}
+        <div className="hidden md:grid grid-cols-12 gap-4 px-4 py-2 bg-gray-50 dark:bg-gray-800 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide">
           <div className="col-span-2">Code</div>
           <div className="col-span-3">Name</div>
           <div className="col-span-2 text-center">Current Target</div>
@@ -85,23 +85,23 @@ export default function ProductionTargetPanel() {
 
           return (
             <div key={product.id} className="px-4 py-3 bg-white dark:bg-gray-800">
-              <div className="grid grid-cols-12 gap-4 items-center">
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-2 md:gap-4 md:items-center">
                 {/* Code */}
-                <div className="col-span-2">
+                <div className="md:col-span-2">
                   <span className="text-sm font-bold text-blue-600 dark:text-blue-400">
                     {product.product_code}
                   </span>
                 </div>
 
                 {/* Name */}
-                <div className="col-span-3">
+                <div className="md:col-span-3">
                   <span className="text-sm font-medium text-gray-800 dark:text-gray-200">
                     {product.product_name}
                   </span>
                 </div>
 
                 {/* Current target */}
-                <div className="col-span-2 text-center">
+                <div className="md:col-span-2 md:text-center">
                   {hasTarget ? (
                     <span className="inline-block text-sm font-semibold text-gray-800 dark:text-gray-200 bg-gray-100 dark:bg-gray-700 px-2 py-0.5 rounded">
                       {product.production_target}
@@ -112,7 +112,7 @@ export default function ProductionTargetPanel() {
                 </div>
 
                 {/* Input + button */}
-                <div className="col-span-5">
+                <div className="md:col-span-5">
                   <div className="flex items-center gap-2">
                     <input
                       type="number"

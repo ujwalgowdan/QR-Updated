@@ -148,7 +148,7 @@ export default function COPQPage() {
       )}
 
       {/* Date filters */}
-      <div className="flex gap-3 items-end">
+      <div className="flex flex-col sm:flex-row gap-3 sm:items-end">
         <div>
           <label className="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Start Date</label>
           <input type="date" value={startDate} onChange={(e) => { setStartDate(e.target.value); setPage(1); }} className="border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200 rounded px-2 py-1.5 text-sm" />
@@ -237,7 +237,7 @@ export default function COPQPage() {
             <p className="text-sm text-gray-500">Loading summary...</p>
           ) : summary ? (
             <>
-              <div className="grid grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="bg-white dark:bg-gray-800 border dark:border-gray-700 rounded-lg p-4 text-center">
                   <p className="text-2xl font-bold text-red-600">{summary.total_rejected}</p>
                   <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Total Rejected</p>
@@ -253,6 +253,7 @@ export default function COPQPage() {
               </div>
 
               <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm border dark:border-gray-700 overflow-hidden">
+                <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead className="bg-gray-50 dark:bg-gray-700">
                     <tr className="text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">
@@ -279,6 +280,7 @@ export default function COPQPage() {
                     ))}
                   </tbody>
                 </table>
+                </div>
               </div>
             </>
           ) : (
@@ -289,8 +291,8 @@ export default function COPQPage() {
 
       {/* Rework Modal */}
       {showReworkModal && selectedCable && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-          <div className="bg-white dark:bg-gray-800 rounded-lg shadow-xl p-6 w-full max-w-md space-y-4">
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white dark:bg-gray-800 rounded-lg shadow-xl p-6 w-full max-w-md space-y-4 max-h-[90vh] overflow-y-auto">
             <h3 className="text-lg font-semibold text-gray-800 dark:text-gray-100">
               {selectedCable.rework_history_id ? 'Change Rework Type' : 'Apply Rework'}
             </h3>

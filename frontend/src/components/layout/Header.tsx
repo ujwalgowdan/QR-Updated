@@ -19,12 +19,12 @@ export default function Header({ onToggleSidebar, sidebarVisible }: HeaderProps)
         : 'bg-danger';
 
   return (
-    <header className="bg-black h-20 flex items-center justify-between px-6 shrink-0 shadow-md">
-      <div className="flex items-center gap-3">
+    <header className="bg-black h-16 md:h-20 flex items-center justify-between px-3 sm:px-4 md:px-6 shrink-0 shadow-md relative z-20">
+      <div className="flex items-center gap-2 md:gap-3 min-w-0">
         {onToggleSidebar && (
           <button
             onClick={onToggleSidebar}
-            className="p-2 rounded-md text-white/80 hover:text-white hover:bg-white/10 transition-colors"
+            className="p-2.5 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-md text-white/80 hover:text-white hover:bg-white/10 transition-colors"
             title={sidebarVisible ? 'Hide navigation' : 'Show navigation'}
           >
             {sidebarVisible ? (
@@ -38,18 +38,20 @@ export default function Header({ onToggleSidebar, sidebarVisible }: HeaderProps)
             )}
           </button>
         )}
-        <img src="/Innotech-Integration.png" alt="Innotech" className="h-16" />
+        <img src="/Innotech-Integration.png" alt="Innotech" className="h-10 sm:h-12 md:h-16 max-w-full" />
       </div>
 
-      <div className="flex items-center gap-4">
+      <div className="flex items-center gap-2 md:gap-4 shrink-0">
         <div className="flex items-center gap-2 text-sm text-white/80">
           <span className={`inline-block w-2 h-2 rounded-full ${statusColor}`} />
-          {status === 'connected' ? 'Live' : status === 'connecting' ? 'Connecting...' : 'Offline'}
+          <span className="hidden sm:inline">
+            {status === 'connected' ? 'Live' : status === 'connecting' ? 'Connecting...' : 'Offline'}
+          </span>
         </div>
 
         <button
           onClick={toggleTheme}
-          className="p-2 rounded-md text-white/80 hover:text-white hover:bg-white/10 transition-colors"
+          className="p-2.5 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-md text-white/80 hover:text-white hover:bg-white/10 transition-colors"
           title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
         >
           {theme === 'dark' ? (

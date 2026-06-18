@@ -185,7 +185,7 @@ export default function StagesManagement() {
 
       {showForm && (
         <form onSubmit={handleSubmit} className="bg-gray-50 dark:bg-gray-800 border dark:border-gray-700 rounded-md p-4 space-y-3">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Stage Name</label>
               <input
@@ -215,6 +215,7 @@ export default function StagesManagement() {
         </form>
       )}
 
+      <div className="overflow-x-auto">
       <table className="w-full text-sm border dark:border-gray-700 rounded-md overflow-hidden">
         <thead className="bg-gray-50 dark:bg-gray-700">
           <tr className="text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">
@@ -306,6 +307,7 @@ export default function StagesManagement() {
           ))}
         </tbody>
       </table>
+      </div>
     </div>
   );
 }
