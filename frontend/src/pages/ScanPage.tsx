@@ -2,7 +2,8 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { useAuth } from '../context/AuthContext.tsx';
 import { useWebSocketSubscribe } from '../context/WebSocketContext.tsx';
 import BarcodeInput from '../components/scan/BarcodeInput.tsx';
-import StageSelector from '../components/scan/StageSelector.tsx';
+import StageRail from '../components/scan/StageRail.tsx';
+import ProductWorkflowPane from '../components/scan/ProductWorkflowPane.tsx';
 import FirstArticleDialog from '../components/scan/FirstArticleDialog.tsx';
 import NearDuplicateDialog from '../components/scan/NearDuplicateDialog.tsx';
 import ScanFeedback from '../components/scan/ScanFeedback.tsx';
@@ -503,119 +504,57 @@ export default function ScanPage() {
   const isSetupReady = !!selectedProductId && !!selectedStageId && !!selectedOperatorId && !!selectedSupervisorId && !!selectedQiId;
   const showFirstArticle = flowState === 'first_article';
   const isSubmitting = flowState === 'submitting';
+  const selectedProduct = products.find((p) => p.id === selectedProductId);
+  const activeScanned = selectedProductId ? (productTodayCounts[selectedProductId] ?? 0) : 0;
+  const activeTarget = selectedProduct?.production_target ?? null;
+  const activePct = activeTarget && activeTarget > 0 ? Math.min(100, Math.round((activeScanned / activeTarget) * 100)) : 0;
+
+  // BuLLM 3-pane layout: LEFT = workflow (product -> stages), MIDDLE = process + assistant,
+  // RIGHT = output (active product target + recent scans).
+  const paneClass =
+    'bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-4 lg:overflow-y-auto lg:min-h-0';
+  const paneLabel = 'text-xs font-semibold tracking-wider uppercase text-primary mb-3';
 
   return (
-    <div className="max-w-5xl mx-auto space-y-6">
-      <div className="flex items-center justify-between">
-        <h2 className="text-xl font-semibold text-gray-800 dark:text-gray-100">Scan</h2>
-        <div className="flex items-center gap-4 text-sm">
-          <span className="bg-primary-light text-primary-dark px-3 py-1 rounded-full font-medium">
-            Today: {todayCount} WOs
-          </span>
-        </div>
-      </div>
+    <div className="grid grid-cols-1 lg:grid-cols-[minmax(280px,28%)_minmax(0,1fr)_minmax(300px,28%)] gap-4 lg:h-full">
+      {/* LEFT: workflow */}
+      <section className={paneClass} aria-label="Workflow">
+        <h2 className={paneLabel}>Workflow</h2>
+        <ProductWorkflowPane
+          products={products}
+          loading={productsLoading}
+          selectedProductId={selectedProductId}
+          onSelectProduct={(id) => {
+            setSelectedProductId(id);
+            if (flowState !== 'idle') resetScanFlow();
+          }}
+          productTodayCounts={productTodayCounts}
+          disabled={isSubmitting}
+          stages={
+            <StageRail
+              // Mandatory=Yes first, then No; sort is stable so sequence order holds within each group.
+              stages={[...stages].sort((a, b) => Number(b.is_mandatory) - Number(a.is_mandatory))}
+              selectedStageId={selectedStageId}
+              onChange={(id) => {
+                setSelectedStageId(id);
+                if (flowState !== 'idle') resetScanFlow();
+              }}
+              onMandatoryChange={handleMandatoryChange}
+              onViewSop={(stageId, fileId) => setSopViewState({ stageId, fileId })}
+              stageDefectCounts={stageDefectCounts}
+              loading={stagesLoading}
+              disabled={isSubmitting}
+            />
+          }
+        />
+      </section>
 
-      {/* Setup & Input Panel */}
-      <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-5 space-y-5">
-
-        {/* Top row: Stage (left) + Product Selection (right) */}
-        <div className="flex flex-col lg:flex-row gap-4 lg:gap-6 items-start">
-
-          {/* LEFT: Production Stage */}
-          <div className="flex-1 min-w-0">
-            {selectedProductId ? (
-              <StageSelector
-                // Mandatory=Yes first, then No; sort is stable so sequence order holds within each group.
-                stages={[...stages].sort((a, b) => Number(b.is_mandatory) - Number(a.is_mandatory))}
-                selectedStageId={selectedStageId}
-                onChange={(id) => {
-                  setSelectedStageId(id);
-                  if (flowState !== 'idle') resetScanFlow();
-                }}
-                onMandatoryChange={handleMandatoryChange}
-                onViewSop={(stageId, fileId) => setSopViewState({ stageId, fileId })}
-                stageDefectCounts={stageDefectCounts}
-                loading={stagesLoading}
-                disabled={isSubmitting}
-              />
-            ) : (
-              <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                  Production Stage
-                </label>
-                <p className="text-sm text-gray-400 dark:text-gray-500">
-                  Select a product to view stages.
-                </p>
-              </div>
-            )}
-          </div>
-
-          {/* RIGHT: Product Selection & Targets */}
-          <div className="w-full lg:w-72 lg:shrink-0">
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-              Product Selection &amp; Targets
-            </label>
-            {productsLoading ? (
-              <p className="text-sm text-gray-400 dark:text-gray-500">Loading products...</p>
-            ) : (
-              <div className="flex flex-col gap-3">
-                {products.map((p) => {
-                  const isSelected = selectedProductId === p.id;
-                  const scanned = productTodayCounts[p.id] ?? 0;
-                  const target = p.production_target;
-                  const pct = target && target > 0 ? Math.min(100, Math.round((scanned / target) * 100)) : 0;
-
-                  return (
-                    <button
-                      key={p.id}
-                      type="button"
-                      onClick={() => {
-                        setSelectedProductId(p.id);
-                        if (flowState !== 'idle') resetScanFlow();
-                      }}
-                      disabled={isSubmitting}
-                      className={`w-full text-left px-4 py-3 rounded-lg border-2 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
-                        isSelected
-                          ? 'border-primary bg-primary/5 dark:bg-primary/10'
-                          : 'border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 hover:border-primary/50'
-                      }`}
-                    >
-                      {/* Top row: name + count/target */}
-                      <div className="flex items-center justify-between mb-2">
-                        <div>
-                          <span className={`block text-sm font-bold ${isSelected ? 'text-primary' : 'text-gray-800 dark:text-gray-100'}`}>
-                            {p.product_name}
-                          </span>
-                          <span className="text-xs text-gray-400 dark:text-gray-500">{p.product_code}</span>
-                        </div>
-                        {target != null ? (
-                          <span className={`text-sm font-semibold tabular-nums ${isSelected ? 'text-primary' : 'text-gray-600 dark:text-gray-300'}`}>
-                            {scanned}/{target}
-                          </span>
-                        ) : (
-                          <span className="text-xs text-gray-400 dark:text-gray-500 italic">No target</span>
-                        )}
-                      </div>
-
-                      {/* Progress bar */}
-                      {target != null && (
-                        <div className="w-full h-1.5 bg-gray-200 dark:bg-gray-600 rounded-full overflow-hidden">
-                          <div
-                            className={`h-full rounded-full transition-all ${pct >= 100 ? 'bg-green-500' : isSelected ? 'bg-primary' : 'bg-blue-400'}`}
-                            style={{ width: `${pct}%` }}
-                          />
-                        </div>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        </div>
+      {/* MIDDLE: process + assistant */}
+      <section className={`${paneClass} space-y-4`} aria-label="Process">
+        <h2 className={paneLabel}>Scan &amp; Quality</h2>
 
         {/* Operator, Supervisor, Quality Inspector */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 border-t border-gray-100 dark:border-gray-700 pt-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           {/* Operator selector */}
           <div>
             <label htmlFor="operator-select" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
@@ -679,7 +618,6 @@ export default function ScanPage() {
             </select>
           </div>
         </div>
-
         {/* First article notice */}
         {firstArticleNotice && (
           <div className="flex items-center gap-2 text-sm bg-blue-50 dark:bg-blue-900/30 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 px-4 py-2.5 rounded-md">
@@ -689,12 +627,8 @@ export default function ScanPage() {
             {firstArticleNotice}
           </div>
         )}
-      </div>
-
-      {/* Scan Input + Quality Control */}
-      <div className="flex flex-col lg:flex-row gap-4">
-        {/* Left: Scan Input */}
-        <div className="flex-1 bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-5 space-y-3">
+        {/* Scan input */}
+        <div className="border border-gray-200 dark:border-gray-700 rounded-lg p-4 space-y-3">
           <div className="flex flex-col items-center gap-2 mb-2">
             <svg className="w-12 h-12 text-primary opacity-70" fill="none" stroke="currentColor" strokeWidth="1.5" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 013.75 9.375v-4.5zm0 9.75c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5a1.125 1.125 0 01-1.125-1.125v-4.5zm9.75-9.75c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0113.5 9.375v-4.5z" />
@@ -737,8 +671,14 @@ export default function ScanPage() {
           )}
         </div>
 
+        {!isSetupReady && (
+          <p className="text-xs text-gray-400 dark:text-gray-500">
+            Select a product and stage, then operator, supervisor and quality inspector to start scanning.
+          </p>
+        )}
+
         {/* Right: Quality Control */}
-        <div className="lg:w-72 bg-gray-900 dark:bg-gray-950 rounded-lg border border-gray-700 p-4 flex flex-col gap-3">
+        <div className="bg-gray-900 dark:bg-gray-950 rounded-lg border border-gray-700 p-4 flex flex-col gap-3">
           {/* Header */}
           <div className="flex items-center gap-2">
             <svg className="w-4 h-4 text-primary shrink-0" fill="currentColor" viewBox="0 0 20 20">
@@ -837,7 +777,49 @@ export default function ScanPage() {
             </div>
           </div>
         </div>
-      </div>
+        {/* Assistant strip (placeholder: no assistant backend yet) */}
+        <div className="rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/40 p-3">
+          <p className="text-xs font-semibold tracking-wider uppercase text-primary mb-2">Assistant</p>
+          <input
+            type="text"
+            disabled
+            aria-label="Assistant"
+            placeholder="Assistant not available yet"
+            className="w-full border border-gray-200 dark:border-gray-600 dark:bg-gray-800 rounded-md px-3 py-2 text-sm text-gray-400 cursor-not-allowed"
+          />
+        </div>
+      </section>
+
+      {/* RIGHT: output */}
+      <section className={`${paneClass} space-y-4`} aria-label="Output">
+        <h2 className={paneLabel}>Output</h2>
+        <div className="rounded-lg border-2 border-primary/40 bg-primary/5 dark:bg-primary/10 px-4 py-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs text-gray-500 dark:text-gray-400">Active product</span>
+            <span className="bg-primary-light text-primary-dark px-2.5 py-0.5 rounded-full text-xs font-medium">
+              Today: {todayCount} WOs
+            </span>
+          </div>
+          <p className="text-sm font-bold text-primary mt-1">{selectedProduct ? selectedProduct.product_name : 'No product selected'}</p>
+          {selectedProduct && (
+            <>
+              <p className="text-2xl font-bold tabular-nums text-gray-800 dark:text-gray-100 mt-1">
+                {activeScanned}
+                {activeTarget != null ? `/${activeTarget}` : ''}
+              </p>
+              {activeTarget != null && (
+                <div className="w-full h-1.5 mt-1 bg-gray-200 dark:bg-gray-600 rounded-full overflow-hidden">
+                  <div
+                    className={`h-full rounded-full transition-all ${activePct >= 100 ? 'bg-green-500' : 'bg-primary'}`}
+                    style={{ width: `${activePct}%` }}
+                  />
+                </div>
+              )}
+            </>
+          )}
+        </div>
+        <SessionDisplay scans={recentScans} highlightIds={highlightIds} totalCount={stageTotalCount} compact bare />
+      </section>
 
       {flowState === 'confirm_create' && nearDuplicate && (
         <NearDuplicateDialog
@@ -857,10 +839,6 @@ export default function ScanPage() {
           disabled={isSubmitting}
         />
       )}
-
-      {/* Recent Scans */}
-      <SessionDisplay scans={recentScans} highlightIds={highlightIds} totalCount={stageTotalCount} />
-
       {/* SOP Viewer Modal */}
       {sopViewState && (
         <SopViewerModal

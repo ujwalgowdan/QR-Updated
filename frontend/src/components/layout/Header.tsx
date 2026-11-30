@@ -1,13 +1,9 @@
 import { useWebSocket } from '../../context/WebSocketContext.tsx';
 import { useTheme } from '../../context/ThemeContext.tsx';
 import UserProfileDropdown from './UserProfileDropdown.tsx';
+import AdminMenu from './AdminMenu.tsx';
 
-interface HeaderProps {
-  onToggleSidebar?: () => void;
-  sidebarVisible?: boolean;
-}
-
-export default function Header({ onToggleSidebar, sidebarVisible }: HeaderProps) {
+export default function Header() {
   const { status } = useWebSocket();
   const { theme, toggleTheme } = useTheme();
 
@@ -21,23 +17,6 @@ export default function Header({ onToggleSidebar, sidebarVisible }: HeaderProps)
   return (
     <header className="bg-black h-16 md:h-20 flex items-center justify-between px-3 sm:px-4 md:px-6 shrink-0 shadow-md relative z-20">
       <div className="flex items-center gap-2 md:gap-3 min-w-0">
-        {onToggleSidebar && (
-          <button
-            onClick={onToggleSidebar}
-            className="p-2.5 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-md text-white/80 hover:text-white hover:bg-white/10 transition-colors"
-            title={sidebarVisible ? 'Hide navigation' : 'Show navigation'}
-          >
-            {sidebarVisible ? (
-              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 19l-7-7 7-7m8 14l-7-7 7-7" />
-              </svg>
-            ) : (
-              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 5l7 7-7 7M5 5l7 7-7 7" />
-              </svg>
-            )}
-          </button>
-        )}
         <img src="/Innotech-Integration.png" alt="Innotech" className="h-10 sm:h-12 md:h-16 max-w-full" />
       </div>
 
@@ -65,6 +44,7 @@ export default function Header({ onToggleSidebar, sidebarVisible }: HeaderProps)
           )}
         </button>
 
+        <AdminMenu />
         <UserProfileDropdown />
       </div>
     </header>
