@@ -33,6 +33,14 @@ type ScanFlowState =
 
 const HIGHLIGHT_DURATION_MS = 2500;
 
+const QC_REFRESH = 'M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99';
+const QC_ICONS: Record<QualityStatus, string> = {
+  ok: 'M4.5 12.75l6 6 9-13.5',
+  not_ok: 'M6 18L18 6M6 6l12 12',
+  ok_update: QC_REFRESH,
+  not_ok_update: QC_REFRESH,
+};
+
 export default function ScanPage() {
   const { user } = useAuth();
   const subscribe = useWebSocketSubscribe();
@@ -708,98 +716,46 @@ export default function ScanPage() {
           </p>
         )}
 
-        {/* Right: Quality Control */}
-        <div className="bg-gray-900 dark:bg-gray-950 rounded-lg border border-gray-700 p-4 flex flex-col gap-3">
-          {/* Header */}
-          <div className="flex items-center gap-2">
-            <svg className="w-4 h-4 text-primary shrink-0" fill="currentColor" viewBox="0 0 20 20">
-              <path d="M5 3a2 2 0 00-2 2v2a2 2 0 002 2h2a2 2 0 002-2V5a2 2 0 00-2-2H5zm0 8a2 2 0 00-2 2v2a2 2 0 002 2h2a2 2 0 002-2v-2a2 2 0 00-2-2H5zm6-6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V5zm0 8a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
-            </svg>
-            <span className="text-sm font-semibold text-white tracking-wide">Quality Control</span>
+        {/* Quality Control: slim single-row bar */}
+        <div
+          className="bg-gray-900 dark:bg-gray-950 rounded-lg border border-gray-700 px-2 py-2 flex flex-wrap items-center justify-between gap-2"
+          role="group"
+          aria-label="Quality Control"
+        >
+          <div className="flex flex-wrap items-center gap-1">
+            {([
+              ['ok', 'OKAY', 'bg-green-700 border-green-400', 'text-green-400', 2.5],
+              ['not_ok', 'NOT OKAY', 'bg-red-700 border-red-400', 'text-red-400', 2.5],
+              ['ok_update', 'OKAY UPD', 'bg-blue-700 border-blue-400', 'text-blue-400', 2],
+              ['not_ok_update', 'NOT OK UPD', 'bg-orange-700 border-orange-400', 'text-orange-400', 2],
+            ] as const).map(([value, label, activeCls, iconCls, sw]) => (
+              <button
+                key={value}
+                type="button"
+                onClick={() => setSelectedQualityStatus(value)}
+                disabled={isSubmitting}
+                aria-pressed={selectedQualityStatus === value}
+                className={`flex items-center gap-1 px-2 py-1.5 rounded-md border text-[11px] font-semibold tracking-wide text-white transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                  selectedQualityStatus === value ? activeCls : 'bg-gray-800 border-gray-600 hover:bg-gray-700'
+                }`}
+              >
+                <svg className={`w-3.5 h-3.5 ${iconCls}`} fill="none" stroke="currentColor" strokeWidth={sw} viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" d={QC_ICONS[value]} />
+                </svg>
+                {label}
+              </button>
+            ))}
           </div>
-
-          {/* 2×2 button grid */}
-          <div className="grid grid-cols-2 gap-2">
-            {/* OKAY */}
-            <button
-              type="button"
-              onClick={() => setSelectedQualityStatus('ok')}
-              disabled={isSubmitting}
-              className={`flex flex-col items-center justify-center gap-1.5 py-3 rounded-md border transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
-                selectedQualityStatus === 'ok'
-                  ? 'bg-green-700 border-green-400 ring-2 ring-green-400'
-                  : 'bg-gray-800 border-gray-600 hover:bg-gray-700'
-              }`}
-            >
-              <svg className="w-5 h-5 text-green-400" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
-              </svg>
-              <span className="text-xs font-semibold text-white tracking-wider">OKAY</span>
-            </button>
-
-            {/* NOT OKAY */}
-            <button
-              type="button"
-              onClick={() => setSelectedQualityStatus('not_ok')}
-              disabled={isSubmitting}
-              className={`flex flex-col items-center justify-center gap-1.5 py-3 rounded-md border transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
-                selectedQualityStatus === 'not_ok'
-                  ? 'bg-red-700 border-red-400 ring-2 ring-red-400'
-                  : 'bg-gray-800 border-gray-600 hover:bg-gray-700'
-              }`}
-            >
-              <svg className="w-5 h-5 text-red-400" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-              </svg>
-              <span className="text-xs font-semibold text-white tracking-wider">NOT OKAY</span>
-            </button>
-
-            {/* OKAY UPDATE */}
-            <button
-              type="button"
-              onClick={() => setSelectedQualityStatus('ok_update')}
-              disabled={isSubmitting}
-              className={`flex flex-col items-center justify-center gap-1.5 py-3 rounded-md border transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
-                selectedQualityStatus === 'ok_update'
-                  ? 'bg-blue-700 border-blue-400 ring-2 ring-blue-400'
-                  : 'bg-gray-800 border-gray-600 hover:bg-gray-700'
-              }`}
-            >
-              <svg className="w-5 h-5 text-blue-400" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
-              </svg>
-              <span className="text-xs font-semibold text-white tracking-wider">OKAY UPD</span>
-            </button>
-
-            {/* NOT OKAY UPDATE */}
-            <button
-              type="button"
-              onClick={() => setSelectedQualityStatus('not_ok_update')}
-              disabled={isSubmitting}
-              className={`flex flex-col items-center justify-center gap-1.5 py-3 rounded-md border transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
-                selectedQualityStatus === 'not_ok_update'
-                  ? 'bg-orange-700 border-orange-400 ring-2 ring-orange-400'
-                  : 'bg-gray-800 border-gray-600 hover:bg-gray-700'
-              }`}
-            >
-              <svg className="w-5 h-5 text-orange-400" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
-              </svg>
-              <span className="text-xs font-semibold text-white tracking-wider">NOT OK UPD</span>
-            </button>
-          </div>
-
-          {/* Footer info */}
-          <div className="mt-auto border-t border-gray-700 pt-3 space-y-1.5 text-xs">
-            <div className="flex justify-between">
-              <span className="text-gray-400 font-medium tracking-wider uppercase">Approved By</span>
-              <span className="text-white font-mono text-right truncate max-w-[120px]">
+          <div className="text-[11px] leading-tight text-right text-gray-400">
+            <div>
+              Approved by{' '}
+              <span className="text-white font-mono">
                 {supervisors.find((s) => s.id === selectedSupervisorId)?.full_name ?? '—'}
               </span>
             </div>
-            <div className="flex justify-between">
-              <span className="text-gray-400 font-medium tracking-wider uppercase">Timestamp</span>
-              <span className="text-white font-mono text-right">
+            <div>
+              Timestamp{' '}
+              <span className="text-white font-mono">
                 {(() => {
                   const at = firstArticleStages.get(selectedStageId)?.completedAt;
                   return at ? formatIST(at) : '—';
