@@ -1,4 +1,5 @@
 import { useRef, useEffect, useState, type KeyboardEvent, type ChangeEvent } from 'react';
+import { DEMO_MODE } from '../../services/demo.ts';
 
 interface BarcodeInputProps {
   value: string;
@@ -10,8 +11,9 @@ interface BarcodeInputProps {
   pattern?: string | null;
 }
 
-const MIN_LENGTH = 20;
-const MAX_LENGTH = 50; // matches work_orders.work_order_code varchar(50)
+// Demo mode (UI branch): accept any code of any length.
+const MIN_LENGTH = DEMO_MODE ? 1 : 20;
+const MAX_LENGTH = DEMO_MODE ? 500 : 50; // matches work_orders.work_order_code varchar(50)
 const REFOCUS_INTERVAL_MS = 2000;
 const SCAN_INACTIVITY_MS = 80;
 

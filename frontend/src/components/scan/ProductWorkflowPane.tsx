@@ -35,10 +35,15 @@ export default function ProductWorkflowPane({
         const scanned = productTodayCounts[p.id] ?? 0;
         const target = p.production_target;
         const pct = target && target > 0 ? Math.min(100, Math.round((scanned / target) * 100)) : 0;
+        // Focus mode: once a product is open, the others fade away and collapse; closing it restores them.
+        const faded = !!selectedProductId && !selected;
         return (
           <div
             key={p.id}
-            className={`rounded-lg border transition-colors ${
+            aria-hidden={faded}
+            className={`rounded-lg border transition-all duration-200 ${
+              faded ? 'opacity-0 max-h-0 overflow-hidden border-transparent pointer-events-none' : 'opacity-100 max-h-[2000px]'
+            } ${
               selected
                 ? 'border-primary bg-primary/5 dark:bg-primary/10'
                 : 'border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 hover:border-primary/50'
@@ -46,7 +51,8 @@ export default function ProductWorkflowPane({
           >
             <button
               type="button"
-              onClick={() => onSelectProduct(p.id)}
+              tabIndex={faded ? -1 : 0}
+              onClick={() => onSelectProduct(selected ? '' : p.id)}
               disabled={disabled}
               aria-expanded={selected}
               className="w-full text-left px-3 py-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"

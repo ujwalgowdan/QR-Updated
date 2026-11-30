@@ -7,8 +7,10 @@ import type {
   ProductionStage,
 } from '../types/scan.ts';
 import type { User } from '../types/auth.ts';
+import { DEMO_MODE, demoScan, demoProductCounts, demoDefectCounts } from './demo.ts';
 
 export async function processScan(request: ScanRequest): Promise<ScanResponse> {
+  if (DEMO_MODE) return demoScan(request);
   const response = await api.post<ScanResponse>('/scan', request);
   return response.data;
 }
@@ -56,6 +58,13 @@ export async function getStageDefectCounts(productId?: string): Promise<{
 }> {
   const params: Record<string, unknown> = {};
   if (productId) params.product_id = productId;
+  if (DEMO_MODE) {
+    const real = await api
+      .get<{ counts: { stage_id: string; defect_count: number }[]; date: string }>('/session/stage-defect-counts', { params })
+      .then((r) => r.data)
+      .catch(() => ({ counts: [], date: '' }));
+    return { ...real, counts: demoDefectCounts(real.counts) };
+  }
   const response = await api.get<{
     counts: { stage_id: string; defect_count: number }[];
     date: string;
@@ -67,6 +76,13 @@ export async function getProductsTodayCounts(): Promise<{
   counts: { product_id: string; count: number }[];
   date: string;
 }> {
+  if (DEMO_MODE) {
+    const real = await api
+      .get<{ counts: { product_id: string; count: number }[]; date: string }>('/session/products-today-counts')
+      .then((r) => r.data)
+      .catch(() => ({ counts: [], date: '' }));
+    return { ...real, counts: demoProductCounts(real.counts) };
+  }
   const response = await api.get<{
     counts: { product_id: string; count: number }[];
     date: string;
@@ -91,6 +107,7 @@ export async function checkPreviousStage(
   stageId: string,
   productId?: string,
 ): Promise<{ valid: boolean; missing_stages: { stage_name: string; stage_sequence: number }[]; error?: string }> {
+  if (DEMO_MODE) return { valid: true, missing_stages: [] };
   const response = await api.get<{
     valid: boolean;
     missing_stages: { stage_name: string; stage_sequence: number }[];

@@ -40,6 +40,7 @@ export default function StageRail({
   const [openId, setOpenId] = useState<string | null>(null);
   const [filesCache, setFilesCache] = useState<Record<string, SopFile[]>>({});
   const [loadingId, setLoadingId] = useState<string | null>(null);
+  const [showOther, setShowOther] = useState(false);
   const ref = useRef<HTMLOListElement>(null);
 
   useEffect(() => {
@@ -78,9 +79,13 @@ export default function StageRail({
     return <p className="text-sm text-gray-400 dark:text-gray-500 px-3 py-2">No stages for this product.</p>;
   }
 
+  const otherCount = stages.filter((s) => !s.is_mandatory).length;
+  const otherOpen = showOther || stages.some((s) => !s.is_mandatory && s.id === selectedStageId);
+  const visibleStages = stages.filter((s) => s.is_mandatory || otherOpen);
+
   return (
     <ol ref={ref} className="relative pl-2 pr-1 pb-1" aria-label="Production stages">
-      {stages.map((stage, i) => {
+      {visibleStages.map((stage, i) => {
         const selected = stage.id === selectedStageId;
         const files = filesCache[stage.id] ?? [];
         const defects = stageDefectCounts[stage.id] ?? 0;
@@ -91,7 +96,7 @@ export default function StageRail({
         });
         return (
           <li key={stage.id} className="relative pl-5 pb-1">
-            {i < stages.length - 1 && (
+            {i < visibleStages.length - 1 && (
               <span className="absolute left-[6px] top-4 bottom-0 w-0.5 bg-gray-200 dark:bg-gray-600" aria-hidden="true" />
             )}
             <span
@@ -213,6 +218,19 @@ export default function StageRail({
           </li>
         );
       })}
+      {otherCount > 0 && (
+        <li className="pl-5">
+          <button
+            type="button"
+            onClick={() => setShowOther((v) => !v)}
+            disabled={disabled}
+            aria-expanded={otherOpen}
+            className="w-full text-left text-[11px] font-medium text-gray-500 dark:text-gray-400 hover:text-primary px-2 py-1 rounded-md border border-dashed border-gray-300 dark:border-gray-600"
+          >
+            {otherOpen ? 'Hide' : 'Show'} {otherCount} non-mandatory (No) {otherCount === 1 ? 'stage' : 'stages'}
+          </button>
+        </li>
+      )}
     </ol>
   );
 }
