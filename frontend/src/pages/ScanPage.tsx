@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { Fragment, useState, useEffect, useCallback, useRef } from 'react';
+import type { ReactNode, PointerEvent as ReactPointerEvent } from 'react';
 import { useAuth } from '../context/AuthContext.tsx';
 import { useWebSocketSubscribe } from '../context/WebSocketContext.tsx';
 import BarcodeInput from '../components/scan/BarcodeInput.tsx';
@@ -8,6 +9,9 @@ import FirstArticleDialog from '../components/scan/FirstArticleDialog.tsx';
 import NearDuplicateDialog from '../components/scan/NearDuplicateDialog.tsx';
 import ScanFeedback from '../components/scan/ScanFeedback.tsx';
 import SessionDisplay from '../components/scan/SessionDisplay.tsx';
+import AssistantPanel from '../components/scan/AssistantPanel.tsx';
+import { usePaneLayout, useIsLg } from '../components/scan/usePaneLayout.ts';
+import type { PaneId } from '../components/scan/usePaneLayout.ts';
 import SopViewerModal from '../components/scan/SopViewerModal.tsx';
 import * as scanService from '../services/scan.ts';
 import { DEMO_MODE } from '../services/demo.ts';
@@ -113,6 +117,10 @@ export default function ScanPage() {
 
   // Session state
   const [recentScans, setRecentScans] = useState<ScanRecord[]>([]);
+  const { order, widths, swap: swapPanes, resize, commit: commitWidths, reset: resetLayout } = usePaneLayout();
+  const isLg = useIsLg();
+  const rowRef = useRef<HTMLDivElement>(null);
+  const [dragPane, setDragPane] = useState<PaneId | null>(null);
   const [stageTotalCount, setStageTotalCount] = useState(0);
   const [todayCount, setTodayCount] = useState(0);
   const [highlightIds, setHighlightIds] = useState<Set<string>>(new Set());
@@ -554,11 +562,12 @@ export default function ScanPage() {
     'bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-4 lg:overflow-y-auto lg:min-h-0';
   const paneLabel = 'text-xs font-semibold tracking-wider uppercase text-primary mb-3';
 
-  return (
-    <div className="grid grid-cols-1 lg:grid-cols-[minmax(280px,28%)_minmax(0,1fr)_minmax(300px,28%)] gap-4 lg:h-full">
-      {/* LEFT: workflow */}
-      <section className={paneClass} aria-label="Workflow">
-        <h2 className={paneLabel}>Workflow</h2>
+  const paneBodies: Record<PaneId, { label: string; extra: string; body: ReactNode }> = {
+    workflow: {
+      label: 'Workflow',
+      extra: '',
+      body: (
+        <>
         <ProductWorkflowPane
           products={products}
           loading={productsLoading}
@@ -586,11 +595,14 @@ export default function ScanPage() {
             />
           }
         />
-      </section>
-
-      {/* MIDDLE: process + assistant */}
-      <section className={`${paneClass} space-y-4`} aria-label="Process">
-        <h2 className={paneLabel}>Scan &amp; Quality</h2>
+</>
+      ),
+    },
+    process: {
+      label: 'Scan & Quality',
+      extra: ' space-y-4',
+      body: (
+        <>
 
         {/* Operator, Supervisor, Quality Inspector */}
         {selectedStageId && (
@@ -766,22 +778,16 @@ export default function ScanPage() {
             </div>
           </div>
         </div>
-        {/* Assistant strip (placeholder: no assistant backend yet) */}
-        <div className="rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/40 p-3">
-          <p className="text-xs font-semibold tracking-wider uppercase text-primary mb-2">Assistant</p>
-          <input
-            type="text"
-            disabled
-            aria-label="Assistant"
-            placeholder="Assistant not available yet"
-            className="w-full border border-gray-200 dark:border-gray-600 dark:bg-gray-800 rounded-md px-3 py-2 text-sm text-gray-400 cursor-not-allowed"
-          />
-        </div>
-      </section>
-
-      {/* RIGHT: output */}
-      <section className={`${paneClass} space-y-4`} aria-label="Output">
-        <h2 className={paneLabel}>Output</h2>
+        {/* BuLLM Assistant, same look as the AOI app (UI only, no chat backend here yet) */}
+        <AssistantPanel />
+</>
+      ),
+    },
+    output: {
+      label: 'Output',
+      extra: ' space-y-4',
+      body: (
+        <>
         <div className="rounded-lg border-2 border-primary/40 bg-primary/5 dark:bg-primary/10 px-4 py-3">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs text-gray-500 dark:text-gray-400">Active product</span>
@@ -807,8 +813,88 @@ export default function ScanPage() {
             </>
           )}
         </div>
-        <SessionDisplay scans={recentScans} highlightIds={highlightIds} totalCount={stageTotalCount} compact bare />
-      </section>
+        <SessionDisplay scans={recentScans.slice(0, 5)} highlightIds={highlightIds} totalCount={stageTotalCount} compact bare />
+</>
+      ),
+    },
+  };
+  const paneAria: Record<PaneId, string> = { workflow: 'Workflow', process: 'Process', output: 'Output' };
+
+  const startResize = (e: ReactPointerEvent, left: PaneId, right: PaneId) => {
+    const row = rowRef.current;
+    if (!row) return;
+    e.preventDefault();
+    const rowW = row.getBoundingClientRect().width;
+    const startX = e.clientX;
+    const base = { ...widths };
+    let last = base;
+    const move = (ev: PointerEvent) => {
+      last = resize(left, right, ((ev.clientX - startX) / rowW) * 100, base);
+    };
+    const up = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      commitWidths(last);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  };
+
+  return (
+    <div className="lg:h-full">
+      <div ref={rowRef} className="flex flex-col gap-4 lg:h-full lg:flex-row lg:gap-0">
+        {order.map((id, idx) => (
+          <Fragment key={id}>
+            <section
+              className={`${paneClass}${paneBodies[id].extra} lg:min-w-0`}
+              style={isLg ? { flex: `0 0 calc(${widths[id]}% - 0px)`, width: `${widths[id]}%` } : undefined}
+              aria-label={paneAria[id]}
+              onDragOver={(e) => {
+                if (dragPane) e.preventDefault();
+              }}
+              onDrop={(e) => {
+                e.preventDefault();
+                if (dragPane) swapPanes(dragPane, id);
+                setDragPane(null);
+              }}
+            >
+              <h2
+                className={`${paneLabel} flex items-center gap-2 cursor-grab select-none`}
+                draggable
+                title="Drag onto another pane to swap"
+                onDragStart={(e) => {
+                  setDragPane(id);
+                  e.dataTransfer.effectAllowed = 'move';
+                  e.dataTransfer.setData('text/plain', id);
+                }}
+                onDragEnd={() => setDragPane(null)}
+              >
+                <span aria-hidden="true" className="text-gray-400">⠿</span>
+                {paneBodies[id].label}
+              </h2>
+              {paneBodies[id].body}
+            </section>
+            {idx < order.length - 1 && (
+              <div
+                role="separator"
+                aria-orientation="vertical"
+                aria-label="Resize panes"
+                tabIndex={0}
+                onPointerDown={(e) => startResize(e, id, order[idx + 1])}
+                onDoubleClick={resetLayout}
+                onKeyDown={(e) => {
+                  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+                    e.preventDefault();
+                    commitWidths(resize(id, order[idx + 1], e.key === 'ArrowLeft' ? -2 : 2, widths));
+                  }
+                }}
+                className="hidden lg:block w-3 shrink-0 cursor-col-resize rounded hover:bg-primary/20 focus:bg-primary/30 focus:outline-none"
+              />
+            )}
+          </Fragment>
+        ))}
+      </div>
+
 
       {flowState === 'confirm_create' && nearDuplicate && (
         <NearDuplicateDialog

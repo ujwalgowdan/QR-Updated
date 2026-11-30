@@ -11,7 +11,7 @@ const ADMIN_NAV_ITEMS = [
 ];
 
 /**
- * System Administrator entry in the header (replaces the old left sidebar).
+ * Admin entry in the header (replaces the old left sidebar).
  * Same gate as before: the SA password is required each time the menu is opened
  * after being locked; supervisors and admins only.
  */
@@ -57,7 +57,7 @@ export default function AdminMenu() {
         aria-expanded={open}
         className="flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-white/80 hover:text-white hover:bg-white/10 transition-colors cursor-pointer min-h-[32px]"
       >
-        <span className="hidden sm:inline">System Administrator</span>
+        <span className="hidden sm:inline">Admin</span>
         <span className="sm:hidden">Admin</span>
         <svg className={`w-4 h-4 transition-transform ${open ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />

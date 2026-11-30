@@ -3,7 +3,7 @@ import Header from './Header.tsx';
 import ErrorBoundary from '../ErrorBoundary.tsx';
 
 /** Header + full-width content. The left navigation sidebar was removed in the
- *  3-pane redesign; System Administrator lives in the header (AdminMenu). */
+ *  3-pane redesign; Admin lives in the header (AdminMenu). */
 export default function AppLayout() {
   return (
     <div className="h-screen flex flex-col">

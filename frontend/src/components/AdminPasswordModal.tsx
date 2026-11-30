@@ -49,7 +49,7 @@ export default function AdminPasswordModal({ open, onClose, onSuccess }: AdminPa
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
       <div className="bg-white dark:bg-gray-800 rounded-lg shadow-xl w-full max-w-sm mx-4">
         <div className="px-6 py-4 border-b border-gray-200 dark:border-gray-700">
-          <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">System Administrator Access</h3>
+          <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Admin Access</h3>
           <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">Enter your password to continue</p>
         </div>
 

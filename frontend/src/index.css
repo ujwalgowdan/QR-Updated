@@ -122,3 +122,29 @@ html {
 .animate-balloon {
   animation: balloon-rise 3s ease-out forwards;
 }
+
+/* BuLLM Assistant header (same look as the AOI app) */
+.assistant .bull {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+  flex: none;
+}
+.assistant h3 {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #1f2937;
+}
+.dark .assistant h3 {
+  color: #f3f4f6;
+}
+.assistant h3 b {
+  color: #2563eb;
+}
+.assistant h3 i {
+  color: #f59e0b;
+  font-style: normal;
+}
