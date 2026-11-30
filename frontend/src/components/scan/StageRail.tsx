@@ -79,7 +79,7 @@ export default function StageRail({
   }
 
   return (
-    <ol ref={ref} className="relative pl-3 pr-1 pb-2" aria-label="Production stages">
+    <ol ref={ref} className="relative pl-2 pr-1 pb-1" aria-label="Production stages">
       {stages.map((stage, i) => {
         const selected = stage.id === selectedStageId;
         const files = filesCache[stage.id] ?? [];
@@ -90,12 +90,12 @@ export default function StageRail({
           (grouped[c] ||= []).push(f);
         });
         return (
-          <li key={stage.id} className="relative pl-6 pb-2">
+          <li key={stage.id} className="relative pl-5 pb-1">
             {i < stages.length - 1 && (
-              <span className="absolute left-[9px] top-5 bottom-0 w-0.5 bg-gray-200 dark:bg-gray-600" aria-hidden="true" />
+              <span className="absolute left-[6px] top-4 bottom-0 w-0.5 bg-gray-200 dark:bg-gray-600" aria-hidden="true" />
             )}
             <span
-              className={`absolute left-0 top-3 w-5 h-5 rounded-full border-2 ${
+              className={`absolute left-0 top-2.5 w-3.5 h-3.5 rounded-full border-2 ${
                 selected ? 'bg-primary border-primary' : 'bg-white dark:bg-gray-800 border-primary'
               }`}
               aria-hidden="true"
@@ -111,7 +111,7 @@ export default function StageRail({
                   onChange(stage.id);
                 }
               }}
-              className={`rounded-lg border px-3 py-2 transition-colors ${
+              className={`rounded-md border px-2 py-1 transition-colors ${
                 disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
               } ${
                 selected
@@ -119,23 +119,21 @@ export default function StageRail({
                   : 'border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 hover:border-primary/50'
               }`}
             >
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <p className={`text-sm font-semibold leading-snug ${selected ? 'text-primary' : 'text-gray-800 dark:text-gray-200'}`}>
-                    <span className="mr-1.5">Op {stage.stage_sequence}</span>
-                    {stage.stage_name}
-                  </p>
-                  {stage.description && (
-                    <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5">{stage.description}</p>
-                  )}
-                </div>
+              <div className="flex items-center justify-between gap-1.5">
+                <p
+                  className={`min-w-0 flex-1 truncate text-xs font-semibold ${selected ? 'text-primary' : 'text-gray-800 dark:text-gray-200'}`}
+                  title={`Op ${stage.stage_sequence} ${stage.stage_name}${stage.description ? ' - ' + stage.description : ''}`}
+                >
+                  <span className="mr-1 text-gray-400 dark:text-gray-500 font-medium">{stage.stage_sequence}</span>
+                  {stage.stage_name}
+                </p>
                 <div onClick={(e) => e.stopPropagation()} className="shrink-0">
                   <select
                     aria-label={`Mandatory for ${stage.stage_name}`}
                     value={stage.is_mandatory ? 'yes' : 'no'}
                     onChange={(e) => onMandatoryChange?.(stage.id, e.target.value === 'yes')}
                     disabled={disabled}
-                    className={`text-xs font-semibold rounded-full px-2 py-0.5 border cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary disabled:cursor-not-allowed ${
+                    className={`text-[11px] font-semibold rounded-full px-1.5 py-0 border cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary disabled:cursor-not-allowed ${
                       stage.is_mandatory
                         ? 'bg-orange-500 text-white border-orange-500'
                         : 'bg-transparent text-gray-500 dark:text-gray-400 border-gray-300 dark:border-gray-600'
@@ -147,24 +145,23 @@ export default function StageRail({
                 </div>
               </div>
 
-              <div className="flex items-center gap-3 mt-1.5 text-xs text-gray-500 dark:text-gray-400" onClick={(e) => e.stopPropagation()}>
-                <span className="flex items-center gap-1">
-                  Defects:
-                  {defects > 0 ? (
-                    <span className="font-bold text-white bg-red-500 px-1.5 py-0.5 rounded-full">{defects}</span>
-                  ) : (
-                    <span>—</span>
-                  )}
-                </span>
+              <div className="flex items-center gap-2 mt-0.5 text-[11px] text-gray-500 dark:text-gray-400 empty:hidden" onClick={(e) => e.stopPropagation()}>
+                {defects > 0 && (
+                  <span className="flex items-center gap-1">
+                    Defects
+                    <span className="font-bold text-white bg-red-500 px-1.5 rounded-full">{defects}</span>
+                  </span>
+                )}
+                {stage.sop_count > 0 && (
                 <span className="relative flex items-center gap-1">
-                  SOP:
-                  {stage.sop_count > 0 ? (
+                  SOP
+                  {(
                     <>
                       <button
                         type="button"
                         onClick={(e) => toggleSop(e, stage.id)}
                         disabled={disabled}
-                        className={`font-medium px-2 py-0.5 rounded-full border transition-colors disabled:opacity-50 ${
+                        className={`font-medium px-1.5 rounded-full border transition-colors disabled:opacity-50 ${
                           openId === stage.id
                             ? 'bg-blue-500 text-white border-blue-500'
                             : 'text-blue-600 dark:text-blue-400 border-blue-300 dark:border-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30'
@@ -208,10 +205,9 @@ export default function StageRail({
                         </div>
                       )}
                     </>
-                  ) : (
-                    <span>—</span>
                   )}
                 </span>
+                )}
               </div>
             </div>
           </li>

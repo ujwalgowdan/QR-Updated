@@ -29,7 +29,7 @@ export default function ProductWorkflowPane({
     return <p className="text-sm text-gray-400 dark:text-gray-500">Loading products...</p>;
   }
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-1.5">
       {products.map((p) => {
         const selected = p.id === selectedProductId;
         const scanned = productTodayCounts[p.id] ?? 0;
@@ -38,7 +38,7 @@ export default function ProductWorkflowPane({
         return (
           <div
             key={p.id}
-            className={`rounded-lg border-2 transition-colors ${
+            className={`rounded-lg border transition-colors ${
               selected
                 ? 'border-primary bg-primary/5 dark:bg-primary/10'
                 : 'border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 hover:border-primary/50'
@@ -49,14 +49,14 @@ export default function ProductWorkflowPane({
               onClick={() => onSelectProduct(p.id)}
               disabled={disabled}
               aria-expanded={selected}
-              className="w-full text-left px-4 py-3 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              className="w-full text-left px-3 py-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
-                  <span className={`block text-sm font-bold truncate ${selected ? 'text-primary' : 'text-gray-800 dark:text-gray-100'}`}>
+                  <span title={p.product_code} className={`block text-sm font-bold truncate ${selected ? 'text-primary' : 'text-gray-800 dark:text-gray-100'}`}>
                     {p.product_name}
                   </span>
-                  <span className="text-xs text-gray-400 dark:text-gray-500">{p.product_code}</span>
+                  
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   {target != null ? (
@@ -72,7 +72,7 @@ export default function ProductWorkflowPane({
                 </div>
               </div>
               {target != null && (
-                <div className="w-full h-1.5 mt-2 bg-gray-200 dark:bg-gray-600 rounded-full overflow-hidden">
+                <div className="w-full h-1 mt-1.5 bg-gray-200 dark:bg-gray-600 rounded-full overflow-hidden">
                   <div
                     className={`h-full rounded-full transition-all ${pct >= 100 ? 'bg-green-500' : selected ? 'bg-primary' : 'bg-blue-400'}`}
                     style={{ width: `${pct}%` }}
@@ -80,7 +80,7 @@ export default function ProductWorkflowPane({
                 </div>
               )}
             </button>
-            {selected && <div className="border-t border-primary/20 pt-3 pr-2">{stages}</div>}
+            {selected && <div className="border-t border-primary/20 pt-2 pr-1">{stages}</div>}
           </div>
         );
       })}
