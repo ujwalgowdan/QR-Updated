@@ -4,6 +4,7 @@ import { useWebSocketSubscribe } from '../context/WebSocketContext.tsx';
 import BarcodeInput from '../components/scan/BarcodeInput.tsx';
 import StageSelector from '../components/scan/StageSelector.tsx';
 import FirstArticleDialog from '../components/scan/FirstArticleDialog.tsx';
+import NearDuplicateDialog from '../components/scan/NearDuplicateDialog.tsx';
 import ScanFeedback from '../components/scan/ScanFeedback.tsx';
 import SessionDisplay from '../components/scan/SessionDisplay.tsx';
 import SopViewerModal from '../components/scan/SopViewerModal.tsx';
@@ -16,6 +17,7 @@ import type {
   ScanRecord,
   ScanResponse,
   ApiErrorResponse,
+  NearDuplicateDetail,
 } from '../types/scan.ts';
 import type { User } from '../types/auth.ts';
 import type { Product } from '../types/config.ts';
@@ -24,6 +26,7 @@ import { isAxiosError } from 'axios';
 type ScanFlowState =
   | 'idle'
   | 'first_article'
+  | 'confirm_create'
   | 'submitting';
 
 const HIGHLIGHT_DURATION_MS = 2500;
@@ -76,6 +79,14 @@ export default function ScanPage() {
   // Flow state
   const [flowState, setFlowState] = useState<ScanFlowState>('idle');
   const [scannedBarcode, setScannedBarcode] = useState('');
+  // Near-miss work order: pending retry args, and whether the operator confirmed creation.
+  const [nearDuplicate, setNearDuplicate] = useState<{
+    scannedCode: string;
+    similarCode: string;
+    qualityStatus: QualityStatus;
+    inspectorId?: string;
+  } | null>(null);
+  const [confirmCreate, setConfirmCreate] = useState(false);
 
   // First article state
   const [inspectors, setInspectors] = useState<User[]>([]);
@@ -323,6 +334,8 @@ export default function ScanPage() {
     setScannedBarcode('');
     setBarcodeValue('');
     setBarcodeError('');
+    setNearDuplicate(null);
+    setConfirmCreate(false);
   }
 
   async function handleBarcodeScanned(barcode: string) {
@@ -372,6 +385,7 @@ export default function ScanPage() {
     barcode: string,
     qualityStatus: QualityStatus,
     inspectorId?: string,
+    confirm = confirmCreate,
   ) {
     if (!user || !selectedStageId || !barcode) return;
 
@@ -388,6 +402,7 @@ export default function ScanPage() {
         quality_inspector_id: qiId,
         supervisor_id: selectedSupervisorId,
         product_id: selectedProductId,
+        ...(confirm && { confirm_create: true }),
       });
 
       setFeedback({
@@ -426,6 +441,18 @@ export default function ScanPage() {
       if (isAxiosError(err) && err.response) {
         const data = err.response.data as ApiErrorResponse;
 
+        const nearDup = (err.response.data as { detail?: unknown }).detail as NearDuplicateDetail | undefined;
+        if (err.response.status === 409 && nearDup?.code === 'NEAR_DUPLICATE_WORK_ORDER') {
+          setNearDuplicate({
+            scannedCode: nearDup.scanned_code,
+            similarCode: nearDup.similar_code,
+            qualityStatus,
+            inspectorId,
+          });
+          setFlowState('confirm_create');
+          return;
+        }
+
         if (
           err.response.status === 400 &&
           (data.code === 'FIRST_ARTICLE_REQUIRED' ||
@@ -457,6 +484,12 @@ export default function ScanPage() {
     } finally {
       setInspectorsLoading(false);
     }
+  }
+
+  function handleNearDuplicateConfirm() {
+    if (!nearDuplicate) return;
+    setConfirmCreate(true); // persists through a follow-up first-article prompt
+    submitScanDirect(scannedBarcode, nearDuplicate.qualityStatus, nearDuplicate.inspectorId, true);
   }
 
   function handleFirstArticleConfirm(inspectorId: string, qualityStatus: QualityStatus) {
@@ -492,7 +525,8 @@ export default function ScanPage() {
           <div className="flex-1 min-w-0">
             {selectedProductId ? (
               <StageSelector
-                stages={stages}
+                // Mandatory=Yes first, then No; sort is stable so sequence order holds within each group.
+                stages={[...stages].sort((a, b) => Number(b.is_mandatory) - Number(a.is_mandatory))}
                 selectedStageId={selectedStageId}
                 onChange={(id) => {
                   setSelectedStageId(id);
@@ -675,6 +709,7 @@ export default function ScanPage() {
             onScan={handleBarcodeScanned}
             disabled={!isSetupReady || isSubmitting || flowState !== 'idle'}
             error={barcodeError}
+            pattern={products.find((p) => p.id === selectedProductId)?.validation_regex}
           />
 
           <ScanFeedback
@@ -803,6 +838,15 @@ export default function ScanPage() {
           </div>
         </div>
       </div>
+
+      {flowState === 'confirm_create' && nearDuplicate && (
+        <NearDuplicateDialog
+          scannedCode={nearDuplicate.scannedCode}
+          similarCode={nearDuplicate.similarCode}
+          onConfirm={handleNearDuplicateConfirm}
+          onCancel={resetScanFlow}
+        />
+      )}
 
       {showFirstArticle && (
         <FirstArticleDialog

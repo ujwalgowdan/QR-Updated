@@ -24,6 +24,8 @@ class Product(Base):
     target_status = Column(String(50), nullable=False, default='not_set')
     target_set_at = Column(DateTime, nullable=True)
     target_completed_at = Column(DateTime, nullable=True)
+    # Full-match regex for work order codes of this product; NULL = length-only check.
+    validation_regex = Column(String(255), nullable=True)
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
     updated_at = Column(DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
 

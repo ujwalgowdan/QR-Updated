@@ -4,6 +4,7 @@ export interface Product {
   product_name: string;
   is_active: boolean;
   production_target: number | null;
+  validation_regex: string | null;
   target_status: 'not_set' | 'in_progress' | 'completed';
   target_set_at: string | null;
   target_completed_at: string | null;
@@ -16,11 +17,14 @@ export interface Product {
 export interface ProductCreate {
   product_code: string;
   product_name: string;
+  validation_regex?: string;
 }
 
 export interface ProductUpdate {
   product_code?: string;
   product_name?: string;
+  /** "" clears the pattern */
+  validation_regex?: string;
 }
 
 export interface TargetUpdate {

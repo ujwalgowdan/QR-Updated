@@ -210,19 +210,7 @@ async def check_previous_stage(
     if not current_ps:
         return {"valid": False, "missing_stages": [], "error": "Stage not assigned to product"}
 
-    current_seq = current_ps.sequence
-
-    # Get all product stages with lower sequence
-    previous_product_stages = (
-        db.query(ProductStage, ProductionStage)
-        .join(ProductionStage, ProductionStage.id == ProductStage.stage_id)
-        .filter(
-            ProductStage.product_id == pid,
-            ProductStage.sequence < current_seq,
-        )
-        .order_by(ProductStage.sequence)
-        .all()
-    )
+    previous_product_stages = scan_service.get_required_previous_stages(db, pid, current_ps)
 
     if not wo:
         # New work order — must start at the first product stage

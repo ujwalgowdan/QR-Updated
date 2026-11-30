@@ -18,8 +18,8 @@ class ScanRequest(BaseModel):
     barcode: str = Field(
         ...,
         min_length=20,
-        max_length=100,
-        description="Work order barcode (20-100 characters)"
+        max_length=50,  # matches work_orders.work_order_code varchar(50)
+        description="Work order barcode (20-50 characters)"
     )
     stage_id: uuid.UUID = Field(..., description="Production stage UUID")
     operator_id: uuid.UUID = Field(..., description="Operator UUID performing scan")
@@ -39,6 +39,10 @@ class ScanRequest(BaseModel):
     product_id: Optional[uuid.UUID] = Field(
         None,
         description="Product UUID to associate with new work orders"
+    )
+    confirm_create: bool = Field(
+        False,
+        description="Operator confirmed creating a new work order despite a one-character-off existing code"
     )
 
     @validator('quality_status')

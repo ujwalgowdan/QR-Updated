@@ -31,6 +31,8 @@ export interface ScanRequest {
   quality_inspector_id?: string;
   supervisor_id?: string;
   product_id?: string;
+  /** Operator confirmed creating a work order one character off an existing code */
+  confirm_create?: boolean;
 }
 
 export interface ScanResponse {
@@ -59,6 +61,14 @@ export interface ProductionStage {
   description: string | null;
   is_mandatory: boolean;
   sop_count: number;
+}
+
+/** 409 detail when the scanned code is one character off an existing work order */
+export interface NearDuplicateDetail {
+  code: 'NEAR_DUPLICATE_WORK_ORDER';
+  message: string;
+  scanned_code: string;
+  similar_code: string;
 }
 
 export interface ApiErrorResponse {

@@ -1,16 +1,45 @@
 """Scan processing service."""
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 from fastapi import HTTPException, status
 from src.models import ScanRecord, Operator, ProductionStage, WorkOrder, Product, ProductStage
-from src.services.work_order import get_or_create_work_order
+from src.services.work_order import get_or_create_work_order, find_similar_work_order_code
 from src.services import quality as quality_service
 from src.schemas.scan import ScanRequest, ScanResponse, WorkOrderStatusResponse
-from src.utils.barcode import normalize_barcode
+from src.utils.barcode import normalize_barcode, matches_code_format
 from src.utils.timezone import utc_to_ist
 from datetime import datetime
 import uuid
 import asyncio
+
+
+def get_required_previous_stages(db: Session, product_id, current_ps):
+    """(ProductStage, ProductionStage) rows that must be OK before ``current_ps``.
+
+    Scan order is Mandatory=Yes stages by sequence, then Mandatory=No stages by
+    sequence. A Yes stage requires only earlier Yes stages; a No stage requires
+    all Yes stages plus earlier No stages. Returns [] if ``current_ps`` is None.
+    """
+    if current_ps is None:
+        return []
+    earlier = ProductStage.sequence < current_ps.sequence
+    prerequisite = (
+        (ProductStage.is_mandatory.is_(True) & earlier)
+        if current_ps.is_mandatory
+        else or_(ProductStage.is_mandatory.is_(True), earlier)
+    )
+    return (
+        db.query(ProductStage, ProductionStage)
+        .join(ProductionStage, ProductionStage.id == ProductStage.stage_id)
+        .filter(
+            ProductStage.product_id == product_id,
+            ProductStage.id != current_ps.id,
+            prerequisite,
+        )
+        .order_by(ProductStage.is_mandatory.desc(), ProductStage.sequence)
+        .all()
+    )
 
 
 def process_scan(db: Session, scan_request: ScanRequest) -> ScanResponse:
@@ -72,25 +101,53 @@ def process_scan(db: Session, scan_request: ScanRequest) -> ScanResponse:
         active_product = db.query(Product).filter(Product.is_active == True).first()
         product_id = active_product.id if active_product else None
 
+    # Reject malformed codes (e.g. scanner clipped the first char) before anything
+    # is looked up further or stored. No pattern on the product -> length-only check.
+    if product_id:
+        pattern = db.query(Product.validation_regex).filter(Product.id == product_id).scalar()
+        code = normalize_barcode(scan_request.barcode)
+        if not matches_code_format(code, pattern):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Invalid work order code '{code}': "
+                       f"does not match the expected format for this product. Please rescan."
+            )
+
+    # Block phantom work orders from near-miss codes (one char off an existing code)
+    # unless the operator explicitly confirmed creation.
+    if not existing_wo and not scan_request.confirm_create:
+        code = normalize_barcode(scan_request.barcode)
+        similar = find_similar_work_order_code(db, code)
+        if similar:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail={
+                    "code": "NEAR_DUPLICATE_WORK_ORDER",
+                    "message": f"Scanned code '{code}' differs by one character from existing "
+                               f"work order '{similar}'. Rescan, or confirm to create a new work order.",
+                    "scanned_code": code,
+                    "similar_code": similar,
+                },
+            )
+
     if product_id:
         # Get current stage's product-specific sequence
         current_ps = db.query(ProductStage).filter(
             ProductStage.product_id == product_id,
             ProductStage.stage_id == scan_request.stage_id,
         ).first()
+        # Stage must be assigned to the product. Products with no stages configured
+        # at all are still allowed (backward compatibility).
+        if not current_ps and db.query(ProductStage.id).filter(
+            ProductStage.product_id == product_id
+        ).first():
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Stage not assigned to product: {stage.stage_name}"
+            )
         current_seq = current_ps.sequence if current_ps else 0
 
-        # Get all product stages with lower sequence (previous stages)
-        previous_product_stages = (
-            db.query(ProductStage, ProductionStage)
-            .join(ProductionStage, ProductionStage.id == ProductStage.stage_id)
-            .filter(
-                ProductStage.product_id == product_id,
-                ProductStage.sequence < current_seq,
-            )
-            .order_by(ProductStage.sequence)
-            .all()
-        )
+        previous_product_stages = get_required_previous_stages(db, product_id, current_ps)
 
         if not existing_wo:
             # New work order — must start at the first stage (lowest product sequence)
@@ -153,15 +210,10 @@ def process_scan(db: Session, scan_request: ScanRequest) -> ScanResponse:
     quality_status = scan_request.quality_status or "ok"
 
     # Check for duplicate scan at this stage BEFORE inserting.
-    # Skip duplicate check when scanning for a different product than the WO's stored product —
-    # the same barcode can be used across products, each starting from scan #1.
-    if scan_request.product_id and work_order.product_id and str(work_order.product_id) != str(scan_request.product_id):
-        existing_scan = None
-    else:
-        existing_scan = db.query(ScanRecord).filter(
-            ScanRecord.work_order_id == work_order.id,
-            ScanRecord.stage_id == scan_request.stage_id,
-        ).first()
+    existing_scan = db.query(ScanRecord).filter(
+        ScanRecord.work_order_id == work_order.id,
+        ScanRecord.stage_id == scan_request.stage_id,
+    ).first()
 
     if existing_scan:
         if quality_status in ("ok_update", "not_ok_update"):

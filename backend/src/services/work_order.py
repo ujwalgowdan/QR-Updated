@@ -1,10 +1,28 @@
 """Work order service for lookup and creation."""
 from typing import Optional
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 from src.models import WorkOrder, Product
-from src.utils.barcode import normalize_barcode
+from src.utils.barcode import normalize_barcode, is_one_insert_or_delete_apart
 from datetime import datetime
 import uuid
+
+
+def find_similar_work_order_code(db: Session, barcode: str) -> Optional[str]:
+    """Return an existing work order code with exactly one character missing or extra vs ``barcode``.
+
+    Guards against scanner-clipped codes silently creating phantom work orders.
+    """
+    barcode = normalize_barcode(barcode)
+    n = len(barcode)
+    # ponytail: scans every code of length n-1 or n+1; add a trigram index if this gets slow.
+    candidates = db.query(WorkOrder.work_order_code).filter(
+        func.length(WorkOrder.work_order_code).in_([n - 1, n + 1])
+    )
+    for (code,) in candidates:
+        if is_one_insert_or_delete_apart(barcode, code):
+            return code
+    return None
 
 
 def get_or_create_work_order(db: Session, barcode: str, product_id: Optional[uuid.UUID] = None) -> WorkOrder:

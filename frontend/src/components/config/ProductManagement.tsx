@@ -27,6 +27,7 @@ export default function ProductManagement() {
   // Form fields
   const [formCode, setFormCode] = useState('');
   const [formName, setFormName] = useState('');
+  const [formRegex, setFormRegex] = useState('');
   // Map of stageId -> sequence (only for checked stages)
   const [formStageMap, setFormStageMap] = useState<Map<string, number>>(new Map());
   // Stage search filter
@@ -61,6 +62,7 @@ export default function ProductManagement() {
   function openCreate() {
     setFormCode('');
     setFormName('');
+    setFormRegex('');
     setFormStageMap(new Map());
     setStageSearch('');
     setModalMode('create');
@@ -70,6 +72,7 @@ export default function ProductManagement() {
   function openEdit(product: Product) {
     setFormCode(product.product_code);
     setFormName(product.product_name);
+    setFormRegex(product.validation_regex ?? '');
     // Build the map from product's saved data
     const map = new Map<string, number>();
     const seqs = product.stage_sequences || {};
@@ -122,6 +125,7 @@ export default function ProductManagement() {
     const data: ProductCreate = {
       product_code: formCode.trim(),
       product_name: formName.trim(),
+      validation_regex: formRegex.trim() || undefined,
     };
     if (!data.product_code || !data.product_name) return;
     setSaving(true);
@@ -152,9 +156,10 @@ export default function ProductManagement() {
       const data: ProductUpdate = {};
       if (formCode.trim() !== selectedProduct.product_code) data.product_code = formCode.trim();
       if (formName.trim() !== selectedProduct.product_name) data.product_name = formName.trim();
+      if (formRegex.trim() !== (selectedProduct.validation_regex ?? '')) data.validation_regex = formRegex.trim();
 
       let updated = selectedProduct;
-      if (data.product_code || data.product_name) {
+      if (Object.keys(data).length > 0) {
         updated = await updateProduct(selectedProduct.id, data);
       }
 
@@ -303,6 +308,23 @@ export default function ProductManagement() {
                   className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent dark:bg-gray-700 dark:text-gray-200 dark:border-gray-600"
                   placeholder="e.g. USB Type-C Cable"
                 />
+              </div>
+              <div>
+                <label htmlFor="product-regex" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  Work Order Code Format (regex, optional)
+                </label>
+                <input
+                  id="product-regex"
+                  type="text"
+                  value={formRegex}
+                  onChange={(e) => setFormRegex(e.target.value)}
+                  maxLength={255}
+                  className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent dark:bg-gray-700 dark:text-gray-200 dark:border-gray-600"
+                  placeholder="e.g. INNOT IND \d{7} TLC:\d{3}-\d{4}-REV[A-Z]"
+                />
+                <p className="text-xs text-gray-400 mt-1">
+                  Must match the whole scanned code (uppercased). Leave blank for length-only check.
+                </p>
               </div>
 
               {/* Stage Assignment with Sequence */}

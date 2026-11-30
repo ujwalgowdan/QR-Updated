@@ -12,9 +12,10 @@ from src.models.production_target import ProductionTarget
 from src.auth.password import hash_password
 from src.auth.rbac import require_role
 from pydantic import BaseModel, Field
+import re
 import uuid
 
-router = APIRouter(prefix="/api/v1/config", tags=["config"])
+router =APIRouter(prefix="/api/v1/config", tags=["config"])
 
 
 # ========== Stages ==========
@@ -328,16 +329,31 @@ async def delete_sop_file(
 
 # ========== Products ==========
 
+def _clean_regex(value: Optional[str]) -> Optional[str]:
+    """Blank -> None (no pattern). Reject patterns that don't compile."""
+    value = (value or "").strip()
+    if not value:
+        return None
+    try:
+        re.compile(value)
+    except re.error as e:
+        raise HTTPException(status_code=400, detail=f"Invalid validation regex: {e}")
+    return value
+
+
 class ProductCreateBody(BaseModel):
     product_code: str
     product_name: str
     production_target: Optional[int] = None
+    validation_regex: Optional[str] = Field(None, max_length=255)
 
 class ProductUpdateBody(BaseModel):
     product_code: Optional[str] = None
     product_name: Optional[str] = None
     is_active: Optional[bool] = None
     production_target: Optional[int] = None
+    # "" clears the pattern; omitted leaves it unchanged.
+    validation_regex: Optional[str] = Field(None, max_length=255)
 
 
 def _product_dict(p: Product, db: Session = None):
@@ -347,6 +363,7 @@ def _product_dict(p: Product, db: Session = None):
         "product_name": p.product_name,
         "is_active": p.is_active,
         "production_target": p.production_target,
+        "validation_regex": p.validation_regex,
         "target_status": p.target_status,
         "target_set_at": p.target_set_at.isoformat() if p.target_set_at else None,
         "target_completed_at": p.target_completed_at.isoformat() if p.target_completed_at else None,
@@ -388,6 +405,7 @@ async def create_product(
         product_code=body.product_code,
         product_name=body.product_name,
         production_target=body.production_target,
+        validation_regex=_clean_regex(body.validation_regex),
     )
     db.add(p)
     db.commit()
@@ -417,6 +435,8 @@ async def update_product(
         p.product_name = body.product_name
     if body.production_target is not None:
         p.production_target = body.production_target
+    if body.validation_regex is not None:
+        p.validation_regex = _clean_regex(body.validation_regex)
     if body.is_active is not None:
         if body.is_active:
             db.query(Product).filter(Product.id != p.id).update({"is_active": False})

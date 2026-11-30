@@ -1,4 +1,4 @@
-import { useRef, useEffect, type KeyboardEvent, type ChangeEvent } from 'react';
+import { useRef, useEffect, useState, type KeyboardEvent, type ChangeEvent } from 'react';
 
 interface BarcodeInputProps {
   value: string;
@@ -6,12 +6,24 @@ interface BarcodeInputProps {
   onScan: (barcode: string) => void;
   disabled?: boolean;
   error?: string;
+  /** Product's validation_regex (full match on the normalized code). Empty = length-only. */
+  pattern?: string | null;
 }
 
 const MIN_LENGTH = 20;
-const MAX_LENGTH = 100;
+const MAX_LENGTH = 50; // matches work_orders.work_order_code varchar(50)
 const REFOCUS_INTERVAL_MS = 2000;
 const SCAN_INACTIVITY_MS = 80;
+
+/** True when no pattern is set, or the code fully matches it. Bad pattern = treat as unset. */
+function matchesCodeFormat(code: string, pattern?: string | null): boolean {
+  if (!pattern) return true;
+  try {
+    return new RegExp(`^(?:${pattern})$`).test(code);
+  } catch {
+    return true; // ponytail: backend rejects uncompilable patterns on save and still enforces
+  }
+}
 
 function normalize(raw: string): string {
   return raw
@@ -28,7 +40,9 @@ export default function BarcodeInput({
   onScan,
   disabled = false,
   error,
+  pattern,
 }: BarcodeInputProps) {
+  const [formatError, setFormatError] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
   const bufferRef = useRef('');
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -45,7 +59,14 @@ export default function BarcodeInput({
     const cleaned = normalize(bufferRef.current);
     bufferRef.current = '';
     if (cleaned.length >= MIN_LENGTH && cleaned.length <= MAX_LENGTH) {
-      onScan(cleaned);
+      if (matchesCodeFormat(cleaned, pattern)) {
+        setFormatError('');
+        onScan(cleaned);
+      } else {
+        setFormatError(`Invalid work order code "${cleaned}" — does not match the expected format. Please rescan.`);
+      }
+    } else if (cleaned.length > MAX_LENGTH) {
+      setFormatError(`Code too long (${cleaned.length}/${MAX_LENGTH} max characters). Please rescan.`);
     }
     onChange('');
   };
@@ -83,6 +104,7 @@ export default function BarcodeInput({
   function handleChange(e: ChangeEvent<HTMLInputElement>) {
     const next = e.target.value;
     bufferRef.current = next;
+    setFormatError('');
     onChange(next);
     clearTimer();
     timerRef.current = setTimeout(flushScan, SCAN_INACTIVITY_MS);
@@ -124,7 +146,7 @@ export default function BarcodeInput({
           placeholder="Scan here"
           autoComplete="off"
           className={`w-full px-4 py-3 text-lg font-mono border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent disabled:bg-gray-100 dark:disabled:bg-gray-600 disabled:cursor-not-allowed dark:bg-gray-700 dark:text-gray-200 ${
-            error || isInvalid ? 'border-danger' : 'border-gray-300 dark:border-gray-600'
+            error || formatError || isInvalid ? 'border-danger' : 'border-gray-300 dark:border-gray-600'
           }`}
         />
         {trimmed.length > 0 && (
@@ -134,7 +156,10 @@ export default function BarcodeInput({
         )}
       </div>
       {error && <p className="mt-1 text-sm text-danger">{error}</p>}
-      {!error && lengthHint && (
+      {!error && formatError && (
+        <p role="alert" className="mt-1 text-sm text-danger">{formatError}</p>
+      )}
+      {!error && !formatError && lengthHint && (
         <p className="mt-1 text-sm text-warning">{lengthHint}</p>
       )}
     </div>
