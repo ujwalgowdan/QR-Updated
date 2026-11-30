@@ -15,9 +15,13 @@ export default function Header() {
         : 'bg-danger';
 
   return (
-    <header className="bg-black h-10 flex items-center justify-between px-3 md:px-4 shrink-0 shadow-md relative z-20">
-      <div className="flex items-center gap-2 md:gap-3 min-w-0">
-        <img src="/Innotech-Integration.png" alt="Innotech" className="h-7 max-w-full" />
+    <header className="bg-black h-12 flex items-center justify-between px-3 md:px-4 shrink-0 shadow-md relative z-20">
+      <div className="flex items-center gap-2.5 min-w-0">
+        <img src="/Innotech-mark.png" alt="Innotech" className="h-9 w-auto shrink-0" />
+        <div className="leading-tight min-w-0">
+          <p className="text-white font-bold text-lg truncate">Innotech Integration</p>
+          <p className="text-[11px] font-semibold text-amber-500 truncate">Idea to Impact</p>
+        </div>
       </div>
 
       <div className="flex items-center gap-1 md:gap-2 shrink-0">
