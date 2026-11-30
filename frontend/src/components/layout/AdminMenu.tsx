@@ -55,7 +55,7 @@ export default function AdminMenu() {
         onClick={handleClick}
         aria-haspopup="true"
         aria-expanded={open}
-        className="flex items-center gap-1.5 rounded-md px-2.5 py-2 text-sm text-white/80 hover:text-white hover:bg-white/10 transition-colors cursor-pointer min-h-[44px]"
+        className="flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-white/80 hover:text-white hover:bg-white/10 transition-colors cursor-pointer min-h-[32px]"
       >
         <span className="hidden sm:inline">System Administrator</span>
         <span className="sm:hidden">Admin</span>

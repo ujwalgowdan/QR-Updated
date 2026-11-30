@@ -31,12 +31,12 @@ export default function UserProfileDropdown() {
     <div ref={dropdownRef} className="relative">
       <button
         onClick={() => setOpen((prev) => !prev)}
-        className="flex items-center gap-2 rounded-md px-2 py-1.5 hover:bg-white/20 transition-colors cursor-pointer"
+        className="flex items-center gap-2 rounded-md px-1.5 py-1 hover:bg-white/20 transition-colors cursor-pointer"
         aria-expanded={open}
         aria-haspopup="true"
       >
         <svg
-          className={`w-5 h-5 text-white/80 transition-transform ${open ? 'rotate-180' : ''}`}
+          className={`w-4 h-4 text-white/80 transition-transform ${open ? 'rotate-180' : ''}`}
           fill="none"
           viewBox="0 0 24 24"
           stroke="currentColor"
