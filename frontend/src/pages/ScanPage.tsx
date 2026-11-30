@@ -593,7 +593,8 @@ export default function ScanPage() {
         <h2 className={paneLabel}>Scan &amp; Quality</h2>
 
         {/* Operator, Supervisor, Quality Inspector */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        {selectedStageId && (
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           {/* Operator selector */}
           <div>
             <label htmlFor="operator-select" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
@@ -657,6 +658,7 @@ export default function ScanPage() {
             </select>
           </div>
         </div>
+        )}
         {/* First article notice */}
         {firstArticleNotice && (
           <div className="flex items-center gap-2 text-sm bg-blue-50 dark:bg-blue-900/30 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 px-4 py-2.5 rounded-md">
