@@ -71,6 +71,29 @@ export function usePaneLayout() {
     return next;
   }, []);
 
+  /** Place pane `p` at visual index `to` (BAM-style live reorder while dragging). */
+  const place = useCallback((p: PaneId, to: number) => {
+    setOrder((prev) => {
+      const from = prev.indexOf(p);
+      if (from < 0 || from === to) return prev;
+      const next = prev.filter((x) => x !== p);
+      next.splice(to, 0, p);
+      write(ORDER_KEY, next);
+      return next;
+    });
+  }, []);
+
+  /** One click on the swap grip: move the pane one position left; the leftmost wraps to the far right (BAM). */
+  const moveLeft = useCallback((p: PaneId) => {
+    setOrder((prev) => {
+      const i = prev.indexOf(p);
+      if (i < 0) return prev;
+      const next = i === 0 ? [...prev.slice(1), p] : prev.map((x, j) => (j === i - 1 ? p : j === i ? prev[i - 1] : x));
+      write(ORDER_KEY, next);
+      return next;
+    });
+  }, []);
+
   const commit = useCallback((w: Record<PaneId, number>) => write(WIDTH_KEY, w), []);
   const reset = useCallback(() => {
     setOrder(DEFAULT_ORDER);
@@ -79,5 +102,5 @@ export function usePaneLayout() {
     write(WIDTH_KEY, DEFAULT_WIDTHS);
   }, []);
 
-  return { order, widths, swap, resize, commit, reset };
+  return { order, widths, swap, place, moveLeft, resize, commit, reset };
 }

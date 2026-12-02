@@ -219,6 +219,7 @@ export default function AssistantPanel() {
         <h3>
           <img src="/bull-head.png" alt="" className="bull" aria-hidden="true" />
           <b>BuLLM</b> <i>Assistant</i>
+          <span className="ml-1 rounded-full border border-amber-300 bg-amber-50 px-1.5 py-px align-middle text-[9px] font-bold uppercase tracking-wider text-amber-700 dark:border-amber-700 dark:bg-amber-900/40 dark:text-amber-300">Coming soon</span>
         </h3>
         <button
           type="button"

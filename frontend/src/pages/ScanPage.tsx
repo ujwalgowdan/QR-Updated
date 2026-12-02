@@ -1,4 +1,5 @@
-import { Fragment, useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { flushSync } from 'react-dom';
 import type { ReactNode, PointerEvent as ReactPointerEvent } from 'react';
 import { useAuth } from '../context/AuthContext.tsx';
 import { useWebSocketSubscribe } from '../context/WebSocketContext.tsx';
@@ -122,10 +123,21 @@ export default function ScanPage() {
 
   // Session state
   const [recentScans, setRecentScans] = useState<ScanRecord[]>([]);
-  const { order, widths, swap: swapPanes, resize, commit: commitWidths, reset: resetLayout } = usePaneLayout();
+  const { order, widths, place: placePane, moveLeft: movePaneLeft, resize, commit: commitWidths, reset: resetLayout } = usePaneLayout();
   const isLg = useIsLg();
   const rowRef = useRef<HTMLDivElement>(null);
   const [dragPane, setDragPane] = useState<PaneId | null>(null);
+  // BAM-style pane drag (matches BAM_UI PaneLayout): pointer drag with a lifted ghost,
+  // dashed drop slot, live reorder with a 220 ms glide, Esc cancels back home.
+  const paneGestureRef = useRef<{
+    source: PaneId; x: number; y: number; lastX: number; lastY: number;
+    moving: boolean; home: PaneId[]; ghost?: HTMLDivElement; homeRect?: DOMRect;
+  } | null>(null);
+  const orderRef = useRef(order);
+  orderRef.current = order;
+  const widthsRef = useRef(widths);
+  widthsRef.current = widths;
+  const [paneHint, setPaneHint] = useState<{ x: number; y: number } | null>(null);
   const [stageTotalCount, setStageTotalCount] = useState(0);
   const [todayCount, setTodayCount] = useState(0);
   const [highlightIds, setHighlightIds] = useState<Set<string>>(new Set());
@@ -801,6 +813,130 @@ export default function ScanPage() {
   };
   const paneAria: Record<PaneId, string> = { workflow: 'Workflow', process: 'Process', output: 'Output' };
 
+  // --- Pane drag & swap, same mechanics as BAM_UI's PaneLayout ---
+  const PANE_HINT_KEY = 'qr-pane-hint-v1';
+  const hintDone = () => {
+    try { localStorage.setItem(PANE_HINT_KEY, 'done'); } catch { /* storage blocked */ }
+    setPaneHint(null);
+  };
+
+  /** Neighbours glide aside in real time: FLIP-animate the slots around an order change. */
+  const glidePanes = (mutate: () => void) => {
+    const el = rowRef.current;
+    if (!el || window.matchMedia('(prefers-reduced-motion: reduce)').matches) { mutate(); return; }
+    const slots = Array.from(el.querySelectorAll<HTMLElement>('[data-pane]'));
+    const before = new Map(slots.map((s) => [s, s.getBoundingClientRect()]));
+    flushSync(mutate);
+    for (const s of slots) {
+      const b = before.get(s)!;
+      const a = s.getBoundingClientRect();
+      const dx = b.left - a.left;
+      const dy = b.top - a.top;
+      if (dx || dy) s.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.2,.6,.2,1)' });
+    }
+  };
+
+  /** Which visual column a client x lands in, computed from the committed layout (never the
+   *  mid-glide positions), so a live reorder cannot oscillate while panes are still gliding. */
+  const paneColumnAt = (clientX: number): number => {
+    const el = rowRef.current;
+    if (!el) return 0;
+    const r = el.getBoundingClientRect();
+    const dividerW = 12; // w-3 separators
+    const contentW = r.width - 2 * dividerW;
+    const cur = orderRef.current;
+    let x = r.left;
+    for (let i = 0; i < cur.length; i++) {
+      const w = (contentW * widthsRef.current[cur[i]]) / 100;
+      if (clientX < x + w + dividerW / 2) return i;
+      x += w + dividerW;
+    }
+    return cur.length - 1;
+  };
+
+  const startPaneGhost = (g: NonNullable<typeof paneGestureRef.current>) => {
+    const slot = rowRef.current?.querySelector<HTMLElement>(`[data-pane="${g.source}"]`);
+    if (!slot) return;
+    const rect = slot.getBoundingClientRect();
+    const ghost = document.createElement('div');
+    ghost.className = 'pane-ghost';
+    ghost.setAttribute('aria-hidden', 'true');
+    ghost.appendChild(slot.cloneNode(true));
+    Object.assign(ghost.style, { left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`, height: `${rect.height}px` });
+    document.body.appendChild(ghost);
+    slot.dataset.dropSlot = '';
+    g.ghost = ghost;
+    g.homeRect = rect;
+  };
+
+  const cleanupPaneGhost = (g: NonNullable<typeof paneGestureRef.current>) => {
+    g.ghost?.remove();
+    rowRef.current?.querySelector(`[data-pane="${g.source}"]`)?.removeAttribute('data-drop-slot');
+    g.ghost = undefined;
+  };
+
+  /** Drop, Esc or pointer cancel: the ghost slides into its slot and settles in ~220 ms;
+   *  cancelling glides the order back home first. */
+  const settlePaneDrag = (g: NonNullable<typeof paneGestureRef.current>, cancel: boolean) => {
+    const ghost = g.ghost;
+    const slot = rowRef.current?.querySelector<HTMLElement>(`[data-pane="${g.source}"]`);
+    if (!ghost) { slot?.removeAttribute('data-drop-slot'); return; }
+    const changed = orderRef.current.join() !== g.home.join();
+    if (cancel && changed) glidePanes(() => {
+      g.home.forEach((p, i) => placePane(p, i));
+    });
+    if (!cancel && changed) hintDone();
+    const rect = slot?.getBoundingClientRect();
+    const home = g.homeRect!;
+    const fromX = g.lastX - g.x;
+    const fromY = g.lastY - g.y;
+    const toX = (rect?.left ?? home.left) - home.left;
+    const toY = (rect?.top ?? home.top) - home.top;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { cleanupPaneGhost(g); return; }
+    ghost.style.transform = `translate(${fromX}px, ${fromY}px)`;
+    const anim = ghost.animate(
+      [{ transform: `translate(${fromX}px, ${fromY}px)` }, { transform: `translate(${toX}px, ${toY}px)` }],
+      { duration: 220, easing: 'cubic-bezier(.2,.6,.2,1)' },
+    );
+    anim.finished.then(() => cleanupPaneGhost(g), () => cleanupPaneGhost(g));
+  };
+
+  // Esc cancels an in-flight drag, listened at the window because focus is rarely in the row mid-drag.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      const g = paneGestureRef.current;
+      if (!g) return;
+      paneGestureRef.current = null;
+      setDragPane(null);
+      if (g.moving) settlePaneDrag(g, true);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /* First-use hint: one-time bubble pointing at a swap grip. It retires forever after "Got it" or the
+     first successful swap; "Show me again later" only closes it for this visit. */
+  useEffect(() => {
+    let shown = false;
+    const attempt = () => {
+      if (shown) return;
+      try { if (localStorage.getItem(PANE_HINT_KEY) === 'done') { shown = true; return; } } catch { /* show */ }
+      const grip = rowRef.current?.querySelector('.pane-grip');
+      const r = grip?.getBoundingClientRect();
+      if (!r || r.width === 0) return;
+      shown = true;
+      // Keep the 250px bubble inside the viewport even when the first grip sits near an edge.
+      const x = Math.min(Math.max(r.left + r.width / 2, 135), window.innerWidth - 135);
+      setPaneHint({ x, y: r.bottom + 10 });
+    };
+    const t = window.setInterval(attempt, 1200);
+    attempt();
+    return () => window.clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const startResize = (e: ReactPointerEvent, left: PaneId, right: PaneId) => {
     const row = rowRef.current;
     if (!row) return;
@@ -823,58 +959,138 @@ export default function ScanPage() {
 
   return (
     <div className="lg:h-full">
-      <div ref={rowRef} className="flex flex-col gap-4 lg:h-full lg:flex-row lg:gap-0">
-        {order.map((id, idx) => (
-          <Fragment key={id}>
-            <section
-              className={`${paneClass}${paneBodies[id].extra} lg:min-w-0`}
-              style={isLg ? { flex: `0 0 calc(${widths[id]}% - 0px)`, width: `${widths[id]}%` } : undefined}
-              aria-label={paneAria[id]}
-              onDragOver={(e) => {
-                if (dragPane) e.preventDefault();
-              }}
-              onDrop={(e) => {
-                e.preventDefault();
-                if (dragPane) swapPanes(dragPane, id);
-                setDragPane(null);
-              }}
+      {/* Panes render in a fixed DOM order and reorder visually via the flex `order` style, so a swap
+          never remounts a pane (chat drafts, scan state and scroll positions survive) - same as BAM_UI. */}
+      <div
+        ref={rowRef}
+        className="flex flex-col gap-4 lg:h-full lg:flex-row lg:gap-0"
+        data-pane-drag={dragPane ?? undefined}
+        onPointerDownCapture={(e) => {
+          const el = e.target as HTMLElement;
+          if (!isLg || e.button !== 0 || el.closest('button, a, input, textarea, select, [contenteditable="true"], [role="separator"]') || !el.closest('[data-pane-handle]')) return;
+          const source = el.closest<HTMLElement>('[data-pane]')?.dataset.pane as PaneId | undefined;
+          if (!source) return;
+          paneGestureRef.current = { source, x: e.clientX, y: e.clientY, lastX: e.clientX, lastY: e.clientY, moving: false, home: orderRef.current };
+          e.currentTarget.setPointerCapture(e.pointerId);
+        }}
+        onPointerMove={(e) => {
+          const g = paneGestureRef.current;
+          if (!g) return;
+          if (!g.moving && Math.hypot(e.clientX - g.x, e.clientY - g.y) < 6) return;
+          if (!g.moving) { g.moving = true; startPaneGhost(g); setDragPane(g.source); }
+          g.lastX = e.clientX;
+          g.lastY = e.clientY;
+          e.preventDefault();
+          if (g.ghost) g.ghost.style.transform = `translate(${e.clientX - g.x}px, ${e.clientY - g.y}px)`;
+          // Live reorder: the dragged pane takes the column the pointer is in; neighbours glide aside.
+          const from = orderRef.current.indexOf(g.source);
+          const to = paneColumnAt(e.clientX);
+          if (to !== from) glidePanes(() => placePane(g.source, to));
+        }}
+        onPointerUp={(e) => {
+          const g = paneGestureRef.current;
+          paneGestureRef.current = null;
+          setDragPane(null);
+          if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+          if (g?.moving) { g.lastX = e.clientX; g.lastY = e.clientY; settlePaneDrag(g, false); }
+        }}
+        onPointerCancel={() => {
+          const g = paneGestureRef.current;
+          paneGestureRef.current = null;
+          setDragPane(null);
+          if (g?.moving) settlePaneDrag(g, true);
+        }}
+        onLostPointerCapture={() => {
+          const g = paneGestureRef.current;
+          paneGestureRef.current = null;
+          setDragPane(null);
+          if (g?.moving) settlePaneDrag(g, true);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') {
+            const g = paneGestureRef.current;
+            paneGestureRef.current = null;
+            setDragPane(null);
+            if (g?.moving) settlePaneDrag(g, true);
+            return;
+          }
+          if (!isLg || !e.altKey || !['ArrowLeft', 'ArrowRight'].includes(e.key) || !(e.target as HTMLElement).matches('[data-pane-handle]')) return;
+          const source = (e.target as HTMLElement).closest<HTMLElement>('[data-pane]')?.dataset.pane as PaneId | undefined;
+          if (!source) return;
+          const target = order[order.indexOf(source) + (e.key === 'ArrowLeft' ? -1 : 1)];
+          if (target) {
+            e.preventDefault();
+            const to = order.indexOf(target);
+            glidePanes(() => placePane(source, to));
+            hintDone();
+          }
+        }}
+      >
+        {(['workflow', 'process', 'output'] as PaneId[]).map((id) => (
+          <section
+            key={id}
+            data-pane={id}
+            className={`${paneClass}${paneBodies[id].extra} lg:min-w-0`}
+            style={isLg ? { flex: `0 0 calc(${widths[id]}% - 0px)`, width: `${widths[id]}%`, order: order.indexOf(id) * 2 } : undefined}
+            aria-label={paneAria[id]}
+          >
+            <h2
+              className={`${paneLabel} flex items-center gap-2 cursor-grab select-none`}
+              data-pane-handle=""
+              tabIndex={0}
+              title="Drag this header to swap panes. Or press Alt + Left/Right."
             >
-              <h2
-                className={`${paneLabel} flex items-center gap-2 cursor-grab select-none`}
-                draggable
-                title="Drag onto another pane to swap"
-                onDragStart={(e) => {
-                  setDragPane(id);
-                  e.dataTransfer.effectAllowed = 'move';
-                  e.dataTransfer.setData('text/plain', id);
-                }}
-                onDragEnd={() => setDragPane(null)}
+              {/* Swap grip (BAM): the Tabler "replace" icon; one click moves the pane one position
+                  left, the leftmost wraps to the far right. Header drag and Alt+Arrow also work. */}
+              <button
+                type="button"
+                className="pane-grip"
+                onClick={() => { glidePanes(() => movePaneLeft(id)); hintDone(); }}
+                aria-label="Move pane one position left"
+                title="Move pane left"
               >
-                <span aria-hidden="true" className="text-gray-400">⠿</span>
-                {paneBodies[id].label}
-              </h2>
-              {paneBodies[id].body}
-            </section>
-            {idx < order.length - 1 && (
-              <div
-                role="separator"
-                aria-orientation="vertical"
-                aria-label="Resize panes"
-                tabIndex={0}
-                onPointerDown={(e) => startResize(e, id, order[idx + 1])}
-                onDoubleClick={resetLayout}
-                onKeyDown={(e) => {
-                  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-                    e.preventDefault();
-                    commitWidths(resize(id, order[idx + 1], e.key === 'ArrowLeft' ? -2 : 2, widths));
-                  }
-                }}
-                className="hidden lg:block w-3 shrink-0 cursor-col-resize rounded hover:bg-primary/20 focus:bg-primary/30 focus:outline-none"
-              />
-            )}
-          </Fragment>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+                  <path d="M3 4a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4" />
+                  <path d="M15 16a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4" />
+                  <path d="M21 11v-3a2 2 0 0 0 -2 -2h-6l3 3m0 -6l-3 3" />
+                  <path d="M3 13v3a2 2 0 0 0 2 2h6l-3 -3m0 6l3 -3" />
+                </svg>
+              </button>
+              {paneBodies[id].label}
+            </h2>
+            {paneBodies[id].body}
+          </section>
+        ))}
+        {[0, 1].map((b) => (
+          <div
+            key={`divider-${b}`}
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Resize panes"
+            tabIndex={0}
+            style={{ order: b * 2 + 1 }}
+            onPointerDown={(e) => startResize(e, order[b], order[b + 1])}
+            onDoubleClick={resetLayout}
+            onKeyDown={(e) => {
+              if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+                e.preventDefault();
+                commitWidths(resize(order[b], order[b + 1], e.key === 'ArrowLeft' ? -2 : 2, widths));
+              }
+            }}
+            className="hidden lg:block w-3 shrink-0 cursor-col-resize rounded hover:bg-primary/20 focus:bg-primary/30 focus:outline-none"
+          />
         ))}
       </div>
+      {paneHint && (
+        <div className="pane-hint" style={{ left: paneHint.x, top: paneHint.y }} role="dialog" aria-label="Panes can be rearranged">
+          <p>Drag a pane by its header, or click its swap icon, to rearrange your workspace.</p>
+          <div className="pane-hint-actions">
+            <button type="button" className="pane-hint-ok" onClick={hintDone}>Got it</button>
+            <button type="button" className="pane-hint-later" onClick={() => setPaneHint(null)}>Show me again later</button>
+          </div>
+        </div>
+      )}
 
 
       {flowState === 'confirm_create' && nearDuplicate && (

@@ -148,3 +148,24 @@ html {
   color: #f59e0b;
   font-style: normal;
 }
+
+/* Pane drag & swap, same mechanics and look as BAM_UI's PaneLayout */
+.pane-grip { display: inline-grid; place-items: center; width: 18px; height: 18px; padding: 2px; border: 0; border-radius: 6px; background: rgb(59 130 246 / .14); color: #3B82F6; cursor: pointer; transition: background .15s ease; }
+.pane-grip:hover, .pane-grip:focus-visible { background: rgb(59 130 246 / .26); }
+.dark .pane-grip { background: rgb(96 165 250 / .18); color: #93C5FD; }
+.dark .pane-grip:hover, .dark .pane-grip:focus-visible { background: rgb(96 165 250 / .3); }
+.pane-ghost { position: fixed; z-index: 100; margin: 0; display: flex; opacity: .9; pointer-events: none; filter: drop-shadow(0 16px 30px rgb(15 23 42 / .35)); }
+.pane-ghost > * { flex: 1; min-width: 0; }
+[data-pane][data-drop-slot] { position: relative; }
+[data-pane][data-drop-slot] > * { visibility: hidden; }
+[data-pane][data-drop-slot]::before { content: ''; position: absolute; inset: 0; border: 2px dashed #3B82F6; border-radius: 12px; background: rgb(59 130 246 / .08); }
+[data-pane][data-drop-slot]::after { content: 'Drop to place here'; position: absolute; inset: 0; display: grid; place-items: center; color: #3B82F6; font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+[data-pane-drag] [data-pane-handle] { cursor: grabbing; }
+.pane-hint { position: fixed; z-index: 110; width: 250px; transform: translateX(-50%); border-radius: 10px; border: 1px solid rgb(59 130 246 / .35); background: #fff; padding: 10px 12px; box-shadow: 0 12px 28px rgb(15 23 42 / .18); font-size: 12px; color: #1f2937; }
+.dark .pane-hint { background: #1f2937; color: #e5e7eb; border-color: rgb(96 165 250 / .4); }
+.pane-hint p { margin: 0 0 8px; line-height: 1.45; }
+.pane-hint-actions { display: flex; gap: 8px; }
+.pane-hint-ok { border: 0; border-radius: 6px; background: #3B82F6; color: #fff; font-size: 12px; font-weight: 600; padding: 4px 10px; cursor: pointer; }
+.pane-hint-later { border: 0; background: none; color: #6b7280; font-size: 12px; padding: 4px 6px; cursor: pointer; }
+.pane-hint-later:hover { color: #374151; }
+.dark .pane-hint-later:hover { color: #d1d5db; }
