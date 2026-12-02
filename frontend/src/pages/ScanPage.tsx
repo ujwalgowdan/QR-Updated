@@ -28,6 +28,12 @@ import type { User } from '../types/auth.ts';
 import type { Product } from '../types/config.ts';
 import { isAxiosError } from 'axios';
 
+/** OPN number from a stage name like "OPN 120 (Side A&B) ..."; stages without one sort last. */
+function opnNumber(name: string): number {
+  const m = /^\s*OPN\s*(\d+)/i.exec(name ?? '');
+  return m ? parseInt(m[1], 10) : Number.MAX_SAFE_INTEGER;
+}
+
 type ScanFlowState =
   | 'idle'
   | 'first_article'
@@ -549,8 +555,14 @@ export default function ScanPage() {
           disabled={isSubmitting}
           stages={
             <StageRail
-              // Mandatory=Yes first, then No; sort is stable so sequence order holds within each group.
-              stages={[...stages].sort((a, b) => Number(b.is_mandatory) - Number(a.is_mandatory))}
+              // Mandatory=Yes first, then No; inside each group ascending OPN number (then sequence).
+              // Recomputed on every render, so toggling Yes/No moves a stage to its OPN position at once.
+              stages={[...stages].sort(
+                (a, b) =>
+                  Number(b.is_mandatory) - Number(a.is_mandatory) ||
+                  opnNumber(a.stage_name) - opnNumber(b.stage_name) ||
+                  a.stage_sequence - b.stage_sequence,
+              )}
               selectedStageId={selectedStageId}
               onChange={(id) => {
                 setSelectedStageId(id);
