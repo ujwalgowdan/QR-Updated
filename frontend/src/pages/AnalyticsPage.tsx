@@ -7,7 +7,6 @@ import type { Product } from '../types/config.ts';
 import ProductionProgressChart from '../components/analytics/ProductionProgressChart.tsx';
 import CelebrationOverlay from '../components/analytics/CelebrationOverlay.tsx';
 import ExportPanel from '../components/analytics/ExportPanel.tsx';
-import AIChatWidget from '../components/analytics/AIChatWidget.tsx';
 import ProductWisePerformance from '../components/analytics/ProductWisePerformance.tsx';
 
 const REFRESH_INTERVAL = 30_000;
@@ -116,9 +115,6 @@ export default function AnalyticsPage() {
           </div>
         </div>
       </div>
-
-      {/* AI Chat Widget */}
-      <AIChatWidget />
 
       {/* Product-wise Performance — always visible */}
       <ProductWisePerformance date={selectedDate} />
