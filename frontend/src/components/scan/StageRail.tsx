@@ -129,7 +129,7 @@ export default function StageRail({
                   className={`min-w-0 flex-1 truncate text-xs font-semibold ${selected ? 'text-primary' : 'text-gray-800 dark:text-gray-200'}`}
                   title={`Op ${stage.stage_sequence} ${stage.stage_name}${stage.description ? ' - ' + stage.description : ''}`}
                 >
-                  <span className="mr-1 text-gray-400 dark:text-gray-500 font-medium">{stage.stage_sequence}</span>
+                  <span className="mr-1 text-gray-400 dark:text-gray-500 font-medium">{i + 1}</span>
                   {stage.stage_name}
                 </p>
                 <div onClick={(e) => e.stopPropagation()} className="shrink-0">

@@ -1,4 +1,5 @@
 """Configuration management endpoints."""
+import re
 from fastapi import APIRouter, Depends, HTTPException, status, Query, UploadFile, File, Response
 from sqlalchemy.orm import Session
 from sqlalchemy import func
@@ -514,6 +515,12 @@ class ProductStagesBody(BaseModel):
     stages: List[StageWithSequence]
 
 
+def _opn_number(stage_name: str):
+    """Return the OPN number in a stage name like 'OPN 120 (Side A&B) ...', else None."""
+    m = re.match(r"\s*OPN\s*(\d+)", stage_name or "", re.IGNORECASE)
+    return int(m.group(1)) if m else None
+
+
 @router.get("/products/{product_id}/stages")
 async def get_product_stages(
     product_id: str,
@@ -574,14 +581,31 @@ async def set_product_stages(
         if missing:
             raise HTTPException(status_code=400, detail=f"Invalid stage IDs: {', '.join(missing)}")
 
+    # Sequence always follows OPN number ascending (e.g. "OPN 120 ..." before "OPN 140 ...").
+    # Stages without an OPN number keep the order given, after the OPN ones.
+    names = {
+        str(r.id): r.stage_name
+        for r in db.query(ProductionStage.id, ProductionStage.stage_name)
+        .filter(ProductionStage.id.in_(stage_ids)).all()
+    } if stage_ids else {}
+    ordered = sorted(
+        enumerate(body.stages),
+        key=lambda t: (
+            _opn_number(names.get(str(t[1].stage_id), "")) is None,
+            _opn_number(names.get(str(t[1].stage_id), "")) or 0,
+            t[1].sequence,
+            t[0],
+        ),
+    )
+
     # Delete existing links and insert new ones
     db.query(ProductStage).filter(ProductStage.product_id == product_id).delete()
-    for entry in body.stages:
+    for new_seq, (_, entry) in enumerate(ordered, start=1):
         db.add(ProductStage(
             id=uuid.uuid4(),
             product_id=p.id,
             stage_id=entry.stage_id,
-            sequence=entry.sequence,
+            sequence=new_seq,
             is_mandatory=entry.is_mandatory,
         ))
     db.commit()
