@@ -53,6 +53,7 @@ export default function AdminMenu() {
       <button
         type="button"
         onClick={handleClick}
+        data-tour="admin"
         aria-haspopup="true"
         aria-expanded={open}
         className="flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-white/80 hover:text-white hover:bg-white/10 transition-colors cursor-pointer min-h-[32px]"

@@ -28,6 +28,7 @@ import type {
 import type { User } from '../types/auth.ts';
 import type { Product } from '../types/config.ts';
 import { isAxiosError } from 'axios';
+import { useAutoScanTour } from '../walkthrough/tour.ts';
 
 /** OPN number from a stage name like "OPN 120 (Side A&B) ..."; stages without one sort last. */
 function opnNumber(name: string): number {
@@ -66,6 +67,9 @@ export default function ScanPage() {
   const [stages, setStages] = useState<ProductionStage[]>([]);
   const [stagesLoading, setStagesLoading] = useState(true);
   const [selectedStageId, setSelectedStageId] = useState('');
+
+  // Pin-to-pin walkthrough: auto-starts once per login when the page settles; the header ? replays it.
+  useAutoScanTour(!productsLoading);
   // Per-stage defect (not_ok) count for today: { stageId -> count }
   const [stageDefectCounts, setStageDefectCounts] = useState<Record<string, number>>({});
 
@@ -599,7 +603,7 @@ export default function ScanPage() {
 
         {/* Operator, Supervisor, Quality Inspector */}
         {selectedStageId && (
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3" data-tour="crew">
           {/* Operator selector */}
           <div>
             <label htmlFor="operator-select" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
@@ -674,7 +678,7 @@ export default function ScanPage() {
           </div>
         )}
         {/* Scan input */}
-        <div className="border border-gray-200 dark:border-gray-700 rounded-lg p-4 space-y-3">
+        <div className="border border-gray-200 dark:border-gray-700 rounded-lg p-4 space-y-3" data-tour="scan-box">
           <div className="flex flex-col items-center gap-2 mb-2">
             <svg className="w-12 h-12 text-primary opacity-70" fill="none" stroke="currentColor" strokeWidth="1.5" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 013.75 9.375v-4.5zm0 9.75c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5a1.125 1.125 0 01-1.125-1.125v-4.5zm9.75-9.75c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0113.5 9.375v-4.5z" />
@@ -728,6 +732,7 @@ export default function ScanPage() {
           className="bg-gray-900 dark:bg-gray-950 rounded-lg border border-gray-700 px-2 py-2 flex flex-wrap items-center justify-between gap-2"
           role="group"
           aria-label="Quality Control"
+          data-tour="quality"
         >
           <div className="flex flex-wrap items-center gap-1">
             {([
@@ -781,7 +786,7 @@ export default function ScanPage() {
       extra: ' space-y-4',
       body: (
         <>
-        <div className="rounded-lg border-2 border-primary/40 bg-primary/5 dark:bg-primary/10 px-4 py-3">
+        <div className="rounded-lg border-2 border-primary/40 bg-primary/5 dark:bg-primary/10 px-4 py-3" data-tour="active-product">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs text-gray-500 dark:text-gray-400">Active product</span>
             <span className="bg-primary-light text-primary-dark px-2.5 py-0.5 rounded-full text-xs font-medium">
@@ -806,7 +811,9 @@ export default function ScanPage() {
             </>
           )}
         </div>
+        <div data-tour="sessions">
         <SessionDisplay scans={recentScans.slice(0, 5)} highlightIds={highlightIds} totalCount={stageTotalCount} compact bare />
+        </div>
 </>
       ),
     },

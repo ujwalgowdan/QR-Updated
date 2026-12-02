@@ -31,6 +31,7 @@ export default function UserProfileDropdown() {
     <div ref={dropdownRef} className="relative">
       <button
         onClick={() => setOpen((prev) => !prev)}
+        data-tour="profile"
         className="flex items-center gap-2 rounded-md px-1.5 py-1 hover:bg-white/20 transition-colors cursor-pointer"
         aria-expanded={open}
         aria-haspopup="true"

@@ -14,6 +14,11 @@ type Turn = { id: number; role: 'user' | 'assistant' | 'error'; text: string };
 const MAX_CHARS = 4000;
 const UNAVAILABLE = 'The assistant is unavailable right now. Try again in a moment.';
 
+// Locked (2 Dec 2026, per user): the assistant stays off until its chat backend exists,
+// matching the "Coming soon" tag. Every control below renders disabled and the chat
+// area shows the lock notice instead of smart tags and conversation.
+const LOCKED = true;
+
 // Lucide-style inline icons (stroke 2, 24x24) so no icon dependency is added.
 function Svg({ children, className }: { children: ReactNode; className?: string }) {
   return (
@@ -48,6 +53,9 @@ const SendIcon = (p: { className?: string }) => (
 );
 const LoaderIcon = (p: { className?: string }) => (
   <Svg {...p}><path d="M21 12a9 9 0 1 1-6.219-8.56" /></Svg>
+);
+const LockIcon = (p: { className?: string }) => (
+  <Svg {...p}><rect width="18" height="11" x="3" y="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></Svg>
 );
 const GlobeIcon = (p: { className?: string }) => (
   <Svg {...p}><circle cx="12" cy="12" r="10" /><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" /><path d="M2 12h20" /></Svg>
@@ -213,6 +221,7 @@ export default function AssistantPanel() {
   return (
     <section
       aria-label="BuLLM Assistant"
+      data-tour="assistant"
       className="assistant flex min-h-0 flex-col rounded-lg border border-gray-200 bg-gray-50 px-3 pb-2 dark:border-gray-700 dark:bg-gray-900/40"
     >
       <div className="relative flex shrink-0 items-center justify-center gap-1.5 pt-2.5">
@@ -233,6 +242,7 @@ export default function AssistantPanel() {
         </button>
       </div>
 
+      {!LOCKED && (
       <div
         role="log"
         aria-label="Conversation"
@@ -273,7 +283,21 @@ export default function AssistantPanel() {
         )}
         <div ref={endRef} />
       </div>
+      )}
 
+      {LOCKED ? (
+        <div
+          className="my-2 flex min-h-[72px] flex-1 flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed border-amber-300 bg-amber-50/60 p-2.5 text-center dark:border-amber-700 dark:bg-amber-900/20"
+          style={big ? undefined : { maxHeight: 220 }}
+          aria-label="Assistant locked"
+        >
+          <LockIcon className="h-6 w-6 text-amber-500 dark:text-amber-400" />
+          <p className="text-sm font-semibold text-amber-700 dark:text-amber-300">Assistant locked</p>
+          <p className="max-w-[260px] text-xs text-amber-600/90 dark:text-amber-400/80">
+            Coming soon: ask questions about your scans, sessions and reports here.
+          </p>
+        </div>
+      ) : (
       <form
         onSubmit={submit}
         className="mb-0.5 mt-auto flex shrink-0 items-center gap-2 rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 dark:border-gray-700 dark:bg-gray-800"
@@ -390,6 +414,7 @@ export default function AssistantPanel() {
           <SendIcon className="h-3.5 w-3.5" />
         </button>
       </form>
+      )}
     </section>
   );
 }

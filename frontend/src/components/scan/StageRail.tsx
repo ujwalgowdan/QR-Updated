@@ -84,7 +84,7 @@ export default function StageRail({
   const visibleStages = stages.filter((s) => s.is_mandatory || otherOpen);
 
   return (
-    <ol ref={ref} className="relative pl-2 pr-1 pb-1" aria-label="Production stages">
+    <ol ref={ref} className="relative pl-2 pr-1 pb-1" aria-label="Production stages" data-tour="stage-rail">
       {visibleStages.map((stage, i) => {
         const selected = stage.id === selectedStageId;
         const files = filesCache[stage.id] ?? [];

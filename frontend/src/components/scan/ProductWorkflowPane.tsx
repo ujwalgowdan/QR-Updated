@@ -29,7 +29,7 @@ export default function ProductWorkflowPane({
     return <p className="text-sm text-gray-400 dark:text-gray-500">Loading products...</p>;
   }
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-1.5" data-tour="products">
       {products.map((p) => {
         const selected = p.id === selectedProductId;
         const scanned = productTodayCounts[p.id] ?? 0;
