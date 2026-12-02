@@ -36,10 +36,67 @@ function validate(username: string, password: string): FieldErrors {
 
 const CHIPS = ['Scan sessions', 'Stage tracking', 'Reports'];
 
+// Showcase carousel, auto-advancing every 2 seconds (2 Dec 2026, per user).
+const SLIDES = [
+  { title: 'From scan to reviewed quality.', sub: 'Scan > Review > Report' },
+  { title: 'Every stage, tracked live.', sub: 'Stage tracking' },
+  { title: 'Reports without the paperwork.', sub: 'Reports' },
+];
+
 const inputClass = (invalid: boolean) =>
   `w-full rounded-lg border px-4 py-3 text-sm bg-gray-50 text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent dark:bg-white/5 dark:text-gray-100 dark:placeholder:text-gray-500 dark:border-white/10 ${
     invalid ? 'border-danger' : 'border-gray-200'
   }`;
+
+// Isolated so the 2s carousel tick repaints only the showcase panel, not the form.
+function ShowcasePanel() {
+  const [slide, setSlide] = useState(0);
+
+  useEffect(() => {
+    const t = window.setInterval(() => setSlide((s) => (s + 1) % SLIDES.length), 2000);
+    return () => window.clearInterval(t);
+  }, []);
+
+  return (
+    <div className="relative hidden lg:flex flex-col justify-between rounded-2xl m-4 p-6 overflow-hidden bg-gradient-to-br from-[#2e6ea6] via-[#1d4e7e] to-[#10355c]">
+      <img
+        src="/bull-panel.png"
+        alt=""
+        aria-hidden="true"
+        className="absolute inset-0 h-full w-full object-cover opacity-90 blur-md scale-110 pointer-events-none select-none"
+      />
+      {/* Smaller bull artwork (2 Dec 2026, per user): crisp head over the softened panel backdrop */}
+      <img
+        src="/bull-head.png"
+        alt=""
+        aria-hidden="true"
+        className="absolute left-1/2 top-6 w-1/2 max-w-[220px] -translate-x-1/2 pointer-events-none select-none"
+      />
+      <div className="relative flex items-center gap-2 mt-auto pt-40">
+        {CHIPS.map((c) => (
+          <span
+            key={c}
+            className="rounded-lg border border-white/30 bg-white/10 px-3 py-1.5 text-xs font-medium text-white backdrop-blur-sm"
+          >
+            {c}
+          </span>
+        ))}
+      </div>
+      <div className="relative mt-3 rounded-xl border border-white/25 bg-white/10 p-4 backdrop-blur-sm" aria-live="polite">
+        <p className="text-xl font-semibold text-white">{SLIDES[slide].title}</p>
+        <p className="mt-1 text-sm text-white/80">{SLIDES[slide].sub}</p>
+      </div>
+      <div className="relative mt-4 flex items-center gap-1.5" aria-hidden="true">
+        {SLIDES.map((s, i) => (
+          <span
+            key={s.title}
+            className={`h-1.5 rounded-full transition-all ${i === slide ? 'w-6 bg-orange-400' : 'w-1.5 bg-white/50'}`}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
 
 export default function LoginPage() {
   const [username, setUsername] = useState('');
@@ -103,33 +160,7 @@ export default function LoginPage() {
     <div className="min-h-screen flex items-center justify-center p-4 sm:p-6 bg-gradient-to-br from-orange-50 via-gray-100 to-blue-100 dark:from-gray-950 dark:via-gray-950 dark:to-gray-900">
       <div className="w-full max-w-5xl grid lg:grid-cols-[1.05fr_1fr] rounded-3xl bg-white shadow-2xl overflow-hidden dark:bg-gray-900 dark:border dark:border-white/10">
         {/* Showcase panel */}
-        <div className="relative hidden lg:flex flex-col justify-between rounded-2xl m-4 p-6 overflow-hidden bg-gradient-to-br from-[#2e6ea6] via-[#1d4e7e] to-[#10355c]">
-          <img
-            src="/bull-panel.png"
-            alt=""
-            aria-hidden="true"
-            className="absolute inset-x-0 top-0 mx-auto w-full object-cover opacity-95 pointer-events-none select-none"
-          />
-          <div className="relative flex items-center gap-2 mt-auto pt-40">
-            {CHIPS.map((c) => (
-              <span
-                key={c}
-                className="rounded-lg border border-white/30 bg-white/10 px-3 py-1.5 text-xs font-medium text-white backdrop-blur-sm"
-              >
-                {c}
-              </span>
-            ))}
-          </div>
-          <div className="relative mt-3 rounded-xl border border-white/25 bg-white/10 p-4 backdrop-blur-sm">
-            <p className="text-xl font-semibold text-white">From scan to reviewed quality.</p>
-            <p className="mt-1 text-sm text-white/80">Scan &gt; Review &gt; Report</p>
-          </div>
-          <div className="relative mt-4 flex items-center gap-1.5" aria-hidden="true">
-            <span className="h-1.5 w-6 rounded-full bg-orange-400" />
-            <span className="h-1.5 w-1.5 rounded-full bg-white/50" />
-            <span className="h-1.5 w-1.5 rounded-full bg-white/50" />
-          </div>
-        </div>
+        <ShowcasePanel />
 
         {/* Form side */}
         <div className="px-7 py-6 sm:px-10 sm:py-7">
@@ -244,7 +275,7 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={submitting || hasErrors}
-              className="w-full rounded-xl bg-gradient-to-r from-orange-400 to-orange-500 py-3.5 text-lg font-semibold text-gray-900 shadow-lg shadow-orange-500/30 transition hover:from-orange-500 hover:to-orange-600 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+              className="w-full rounded-xl bg-gradient-to-r from-orange-400 to-orange-500 py-3.5 text-lg font-semibold text-gray-900 transition hover:from-orange-500 hover:to-orange-600 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
             >
               {submitting ? 'Signing in...' : 'Sign in'}
             </button>

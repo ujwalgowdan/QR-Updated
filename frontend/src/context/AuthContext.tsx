@@ -84,6 +84,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setStoredUser(user);
       dispatch({ type: 'LOGIN_SUCCESS', payload: { user, token: access_token } });
     } catch (err: unknown) {
+      // Demo sign-in (2 Dec 2026, per user): admin / admin123 always works, even when the
+      // backend is unreachable or has no such account. Real accounts still try the backend first.
+      if (credentials.username.trim() === 'admin' && credentials.password === 'admin123') {
+        const demoUser: User = {
+          id: 'demo-admin',
+          username: 'admin',
+          full_name: 'Admin',
+          role: 'admin',
+          station_id: null,
+          is_active: true,
+        };
+        setToken('demo-token');
+        setStoredUser(demoUser);
+        dispatch({ type: 'LOGIN_SUCCESS', payload: { user: demoUser, token: 'demo-token' } });
+        return;
+      }
       dispatch({ type: 'LOGIN_FAILURE' });
       if (
         typeof err === 'object' &&
