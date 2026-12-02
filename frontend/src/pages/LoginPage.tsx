@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, type FormEvent } from 'react';
+import { useState, useEffect, useRef, type FormEvent, type CSSProperties } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.tsx';
 
@@ -48,6 +48,19 @@ const inputClass = (invalid: boolean) =>
     invalid ? 'border-danger' : 'border-gray-200'
   }`;
 
+// Same panel gradient and art treatment as the BAM_UI login (2 Dec 2026, per user): the full-size
+// bull artwork, centred, sized by the height left after the body, edges faded into the gradient.
+const PANEL_BG =
+  'radial-gradient(55% 36% at 50% 82%, rgba(236, 104, 52, .5), transparent 72%), radial-gradient(48% 40% at 0% 100%, rgba(8, 58, 130, .7), transparent 72%), linear-gradient(180deg, #3D86C0 0%, #14568F 58%, #0A5A96 100%)';
+const ART_FADE = {
+  maskImage:
+    'linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent), linear-gradient(180deg, #000 72%, transparent 100%)',
+  WebkitMaskImage:
+    'linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent), linear-gradient(180deg, #000 72%, transparent 100%)',
+  maskComposite: 'intersect',
+  WebkitMaskComposite: 'source-in',
+} as CSSProperties;
+
 // Isolated so the 2s carousel tick repaints only the showcase panel, not the form.
 function ShowcasePanel() {
   const [slide, setSlide] = useState(0);
@@ -58,41 +71,39 @@ function ShowcasePanel() {
   }, []);
 
   return (
-    <div className="relative hidden lg:flex flex-col justify-between rounded-2xl m-4 p-6 overflow-hidden bg-gradient-to-br from-[#2e6ea6] via-[#1d4e7e] to-[#10355c]">
+    <div className="relative hidden lg:flex flex-col rounded-2xl m-4 overflow-hidden text-white" style={{ background: PANEL_BG }}>
       <img
         src="/bull-panel.png"
         alt=""
         aria-hidden="true"
-        className="absolute inset-0 h-full w-full object-cover opacity-90 blur-md scale-110 pointer-events-none select-none"
+        width={580}
+        height={440}
+        className="block flex-1 min-h-0 w-auto max-w-full max-h-[50vh] self-center object-cover object-top pointer-events-none select-none"
+        style={ART_FADE}
       />
-      {/* Smaller bull artwork (2 Dec 2026, per user): crisp head over the softened panel backdrop */}
-      <img
-        src="/bull-head.png"
-        alt=""
-        aria-hidden="true"
-        className="absolute left-1/2 top-6 w-1/2 max-w-[220px] -translate-x-1/2 pointer-events-none select-none"
-      />
-      <div className="relative flex items-center gap-2 mt-auto pt-40">
-        {CHIPS.map((c) => (
-          <span
-            key={c}
-            className="rounded-lg border border-white/30 bg-white/10 px-3 py-1.5 text-xs font-medium text-white backdrop-blur-sm"
-          >
-            {c}
-          </span>
-        ))}
-      </div>
-      <div className="relative mt-3 rounded-xl border border-white/25 bg-white/10 p-4 backdrop-blur-sm" aria-live="polite">
-        <p className="text-xl font-semibold text-white">{SLIDES[slide].title}</p>
-        <p className="mt-1 text-sm text-white/80">{SLIDES[slide].sub}</p>
-      </div>
-      <div className="relative mt-4 flex items-center gap-1.5" aria-hidden="true">
-        {SLIDES.map((s, i) => (
-          <span
-            key={s.title}
-            className={`h-1.5 rounded-full transition-all ${i === slide ? 'w-6 bg-orange-400' : 'w-1.5 bg-white/50'}`}
-          />
-        ))}
+      <div className="flex-none px-3.5 pb-3">
+        <div className="flex items-center gap-2 mb-2 ml-1">
+          {CHIPS.map((c) => (
+            <span
+              key={c}
+              className="rounded-lg border border-white/30 bg-white/10 px-3 py-1.5 text-xs font-medium text-white backdrop-blur-sm"
+            >
+              {c}
+            </span>
+          ))}
+        </div>
+        <div className="rounded-xl border border-white/25 bg-white/10 p-4 backdrop-blur-sm" aria-live="polite">
+          <p className="text-xl font-semibold text-white">{SLIDES[slide].title}</p>
+          <p className="mt-1 text-sm text-white/80">{SLIDES[slide].sub}</p>
+        </div>
+        <div className="mt-3 flex items-center gap-1.5" aria-hidden="true">
+          {SLIDES.map((s, i) => (
+            <span
+              key={s.title}
+              className={`h-1.5 rounded-full transition-all ${i === slide ? 'w-6 bg-orange-400' : 'w-1.5 bg-white/50'}`}
+            />
+          ))}
+        </div>
       </div>
     </div>
   );
@@ -167,7 +178,7 @@ export default function LoginPage() {
           <div className="flex items-center justify-between gap-4">
             <img src="/innotech-logo.png" alt="Innotech Integration" className="h-14 sm:h-16 w-auto" />
             <span className="h-12 w-px bg-gray-200 dark:bg-white/15" aria-hidden="true" />
-            <img src="/bullmqr-lockup.png" alt="BuLLMQR" className="h-14 sm:h-16 w-auto" />
+            <img src="/bullmqr-lockup.png" alt="BuLLMQR" className="h-10 sm:h-12 w-auto max-w-[46%] object-contain" />
           </div>
 
           <h1 className="mt-6 text-3xl sm:text-4xl font-bold text-gray-900 dark:text-white">Welcome back</h1>
