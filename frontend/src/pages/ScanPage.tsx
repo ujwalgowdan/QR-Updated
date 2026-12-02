@@ -28,7 +28,7 @@ import type {
 import type { User } from '../types/auth.ts';
 import type { Product } from '../types/config.ts';
 import { isAxiosError } from 'axios';
-import { useAutoScanTour, useAutoStageTour, useAutoCrewTour, useAutoOutputTour } from '../walkthrough/tour.ts';
+import { useAutoScanTour, useAutoStageTour, useAutoCrewTour, useAutoOutputTour, isTourBusy, TOUR_STARTED } from '../walkthrough/tour.ts';
 
 /** OPN number from a stage name like "OPN 120 (Side A&B) ..."; stages without one sort last. */
 function opnNumber(name: string): number {
@@ -934,6 +934,8 @@ export default function ScanPage() {
     const attempt = () => {
       if (shown) return;
       try { if (localStorage.getItem(PANE_HINT_KEY) === 'done') { shown = true; return; } } catch { /* show */ }
+      // Never overlap a walkthrough popover: wait until every due tour part has finished.
+      if (isTourBusy()) return;
       const grip = rowRef.current?.querySelector('.pane-grip');
       const r = grip?.getBoundingClientRect();
       if (!r || r.width === 0) return;
@@ -944,7 +946,10 @@ export default function ScanPage() {
     };
     const t = window.setInterval(attempt, 1200);
     attempt();
-    return () => window.clearInterval(t);
+    // A walkthrough part starting hides the hint outright; it can return on a later visit.
+    const hideForTour = () => setPaneHint(null);
+    window.addEventListener(TOUR_STARTED, hideForTour);
+    return () => { window.clearInterval(t); window.removeEventListener(TOUR_STARTED, hideForTour); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

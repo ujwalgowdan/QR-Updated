@@ -163,6 +163,8 @@ export const SCAN_TOUR: DriveStep[] = [
 let current: { destroy(): void } | null = null;
 // Fired when any tour closes, so a chained follow-up can start next.
 const TOUR_CLOSED = 'qr-tour-closed';
+// Fired when any tour starts, so floating UI (pane hint) hides instead of overlapping.
+export const TOUR_STARTED = 'qr-tour-started';
 
 function drive(steps: DriveStep[], seenKey: string) {
   const avail = steps.filter((s) => !s.element || visible(s.element as string));
@@ -187,6 +189,8 @@ function drive(steps: DriveStep[], seenKey: string) {
   });
   current = d;
   d.drive();
+  // Anything floating (pane hint) must clear out of the tour's way.
+  window.dispatchEvent(new Event(TOUR_STARTED));
   // Seen when the tour starts: it runs once per login even if closed halfway. The ? replay is unaffected.
   mark(seenKey);
 }
@@ -212,6 +216,17 @@ export function useAutoScanTour(ready: boolean) {
 /** A follow-up may start only when the dashboard tour has run and nothing is on screen. */
 const canStart = (key: string) => seen(tourKey()) && !seen(key) && !current;
 
+/** True while a tour is running or a chained part could fire on what is on screen now. Other floating UI
+ *  (like the pane hint) waits for this to go false so nothing ever overlaps a tour popover. */
+export function isTourBusy(): boolean {
+  if (current) return true;
+  if (!seen(tourKey())) return true; // dashboard tour still due
+  if (!seen(tourKey() + ':stages') && visible('[data-tour="stage-rail"]')) return true;
+  if (seen(tourKey() + ':stages') && !seen(tourKey() + ':crew') && visible('[data-tour="crew"]')) return true;
+  if (seen(tourKey() + ':crew') && !seen(tourKey() + ':output') && visible('[data-tour="sessions"][data-has-scans="1"]')) return true;
+  return false;
+}
+
 const STAGE_TOUR: DriveStep[] = [
   {
     element: '[data-tour="stage-rail"]',
@@ -231,29 +246,14 @@ const STAGE_TOUR: DriveStep[] = [
   },
 ];
 
+// One step for the whole crew row: the highlight covers all three selects and the popover sits below it.
 const CREW_TOUR: DriveStep[] = [
   {
-    element: '#operator-select',
+    element: '[data-tour="crew"]',
     popover: {
-      title: 'Operator',
-      description: 'The person running this stage. Every scan is stamped with the operator picked here.',
-      side: 'bottom', align: 'start',
-    },
-  },
-  {
-    element: '#supervisor-select',
-    popover: {
-      title: 'Supervisor',
-      description: 'The supervisor approving this run. Their name shows on every quality call below.',
-      side: 'bottom', align: 'start',
-    },
-  },
-  {
-    element: '#qi-select',
-    popover: {
-      title: 'Quality Inspector',
-      description: 'The inspector accountable for the quality verdict. Pick all three before the first scan.',
-      side: 'bottom', align: 'start',
+      title: 'Operator, Supervisor, Quality Inspector',
+      description: 'Pick all three before the first scan. The Operator runs the stage and is stamped on every scan. The Supervisor approves the run. The Quality Inspector owns the quality verdict.',
+      side: 'bottom', align: 'center',
     },
   },
 ];

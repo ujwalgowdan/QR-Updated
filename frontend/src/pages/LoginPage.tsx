@@ -136,7 +136,7 @@ export default function LoginPage() {
           <div className="flex items-center justify-between gap-4">
             <img src="/innotech-logo.png" alt="Innotech Integration" className="h-14 sm:h-16 w-auto" />
             <span className="h-12 w-px bg-gray-200 dark:bg-white/15" aria-hidden="true" />
-            <img src="/bullmqr-lockup.png" alt="BuLLMQR" className="h-12 sm:h-14 w-auto" />
+            <img src="/bullmqr-lockup.png" alt="BuLLMQR" className="h-14 sm:h-16 w-auto" />
           </div>
 
           <h1 className="mt-6 text-3xl sm:text-4xl font-bold text-gray-900 dark:text-white">Welcome back</h1>
