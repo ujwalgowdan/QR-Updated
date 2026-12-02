@@ -20,7 +20,6 @@ export default defineConfig({
   },
   test: {
     globals: true,
-    env: { VITE_DEMO_MODE: 'false' },
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
     include: ['src/**/*.test.{ts,tsx}'],

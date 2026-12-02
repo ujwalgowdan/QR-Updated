@@ -14,7 +14,6 @@ import { usePaneLayout, useIsLg } from '../components/scan/usePaneLayout.ts';
 import type { PaneId } from '../components/scan/usePaneLayout.ts';
 import SopViewerModal from '../components/scan/SopViewerModal.tsx';
 import * as scanService from '../services/scan.ts';
-import { DEMO_MODE } from '../services/demo.ts';
 import { listProducts, getProductStages, setProductStages } from '../services/config.ts';
 import { formatIST } from '../utils/timezone.ts';
 import type {
@@ -425,39 +424,9 @@ export default function ScanPage() {
 
       setFeedback({
         type: 'success',
-        message: `${(DEMO_MODE ? stages.find((s) => s.id === selectedStageId)?.stage_name : undefined) ?? response.stage_name} — ${response.quality_status.replace(/_/g, ' ').toUpperCase()} ${response.message ? `(${response.message})` : ''}`,
+        message: `${response.stage_name} — ${response.quality_status.replace(/_/g, ' ').toUpperCase()} ${response.message ? `(${response.message})` : ''}`,
       });
       resetScanFlow();
-
-      if (DEMO_MODE) {
-        // Demo: no backend broadcast, so add the scan to Recent Scans / counts locally.
-        const stage = stages.find((s) => s.id === selectedStageId);
-        const rec: ScanRecord = {
-          id: response.id,
-          work_order_id: response.work_order_id,
-          work_order_code: response.work_order_code,
-          serial_number: response.serial_number,
-          stage_id: selectedStageId,
-          stage_name: stage?.stage_name ?? response.stage_name,
-          operator_id: operatorId,
-          operator_name: response.operator_name,
-          station_id: null,
-          scan_type: 'normal',
-          quality_status: response.quality_status as QualityStatus,
-          is_first_article: false,
-          supervisor_id: selectedSupervisorId || null,
-          supervisor_name: null,
-          quality_inspector_id: qiId || null,
-          quality_inspector_name: null,
-          previous_quality_status: null,
-          scan_timestamp: response.scan_timestamp,
-          created_at: response.scan_timestamp,
-        };
-        setRecentScans((prev) => [rec, ...prev].slice(0, 30));
-        setStageTotalCount((prev) => prev + 1);
-        setTodayCount((prev) => prev + 1);
-        addHighlight(rec.id);
-      }
 
       // Refresh first article status and per-product counts after successful scan
       scanService
@@ -696,7 +665,7 @@ export default function ScanPage() {
             onScan={handleBarcodeScanned}
             disabled={!isSetupReady || isSubmitting || flowState !== 'idle'}
             error={barcodeError}
-            pattern={DEMO_MODE ? null : products.find((p) => p.id === selectedProductId)?.validation_regex}
+            pattern={products.find((p) => p.id === selectedProductId)?.validation_regex}
           />
 
           <ScanFeedback
