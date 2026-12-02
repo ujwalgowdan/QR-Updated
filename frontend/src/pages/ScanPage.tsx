@@ -28,7 +28,7 @@ import type {
 import type { User } from '../types/auth.ts';
 import type { Product } from '../types/config.ts';
 import { isAxiosError } from 'axios';
-import { useAutoScanTour } from '../walkthrough/tour.ts';
+import { useAutoScanTour, useAutoStageTour, useAutoCrewTour, useAutoOutputTour } from '../walkthrough/tour.ts';
 
 /** OPN number from a stage name like "OPN 120 (Side A&B) ..."; stages without one sort last. */
 function opnNumber(name: string): number {
@@ -70,6 +70,10 @@ export default function ScanPage() {
 
   // Pin-to-pin walkthrough: auto-starts once per login when the page settles; the header ? replays it.
   useAutoScanTour(!productsLoading);
+  // Chained follow-ups (2 Dec 2026, per user): stage-list part when a product's stages open, then the crew part.
+  useAutoStageTour(!productsLoading);
+  useAutoCrewTour(!productsLoading);
+  useAutoOutputTour(!productsLoading);
   // Per-stage defect (not_ok) count for today: { stageId -> count }
   const [stageDefectCounts, setStageDefectCounts] = useState<Record<string, number>>({});
 
@@ -811,7 +815,7 @@ export default function ScanPage() {
             </>
           )}
         </div>
-        <div data-tour="sessions">
+        <div data-tour="sessions" data-has-scans={recentScans.length > 0 ? '1' : undefined}>
         <SessionDisplay scans={recentScans.slice(0, 5)} highlightIds={highlightIds} totalCount={stageTotalCount} compact bare />
         </div>
 </>

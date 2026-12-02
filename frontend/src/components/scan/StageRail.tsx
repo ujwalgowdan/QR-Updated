@@ -225,6 +225,7 @@ export default function StageRail({
             onClick={() => setShowOther((v) => !v)}
             disabled={disabled}
             aria-expanded={otherOpen}
+            data-tour="stage-more"
             className="w-full text-left text-[11px] font-medium text-gray-500 dark:text-gray-400 hover:text-primary px-2 py-1 rounded-md border border-dashed border-gray-300 dark:border-gray-600"
           >
             {otherOpen ? 'Hide' : 'Show'} {otherCount} non-mandatory (No) {otherCount === 1 ? 'stage' : 'stages'}

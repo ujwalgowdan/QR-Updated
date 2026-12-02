@@ -161,10 +161,12 @@ export const SCAN_TOUR: DriveStep[] = [
 
 // One tour at a time: starting a tour dismisses whatever is open.
 let current: { destroy(): void } | null = null;
+// Fired when any tour closes, so a chained follow-up can start next.
+const TOUR_CLOSED = 'qr-tour-closed';
 
-export function startScanTour() {
-  const steps = SCAN_TOUR.filter((s) => !s.element || visible(s.element as string));
-  if (!steps.length) return;
+function drive(steps: DriveStep[], seenKey: string) {
+  const avail = steps.filter((s) => !s.element || visible(s.element as string));
+  if (!avail.length) return;
   current?.destroy();
   const d = driver({
     showProgress: true,
@@ -177,13 +179,20 @@ export function startScanTour() {
     nextBtnText: 'Next',
     prevBtnText: 'Back',
     doneBtnText: 'Done',
-    steps,
-    onDestroyed: () => { current = null; },
+    steps: avail,
+    onDestroyed: () => {
+      current = null;
+      window.dispatchEvent(new Event(TOUR_CLOSED));
+    },
   });
   current = d;
   d.drive();
   // Seen when the tour starts: it runs once per login even if closed halfway. The ? replay is unaffected.
-  mark(tourKey());
+  mark(seenKey);
+}
+
+export function startScanTour() {
+  drive(SCAN_TOUR, tourKey());
 }
 
 /** Auto-start the walkthrough once per login when the scan page is ready. */
@@ -192,5 +201,128 @@ export function useAutoScanTour(ready: boolean) {
     if (!ready || seen(tourKey())) return;
     const t = window.setTimeout(() => startScanTour(), 900);
     return () => window.clearTimeout(t);
+  }, [ready]);
+}
+
+// ---- Chained follow-ups (2 Dec 2026, per user): after the dashboard tour finishes, opening a product
+// shows the stage-list part (Yes/No per stage, then the show-more control); once a stage is picked and
+// the crew row appears, its part explains Operator, Supervisor and Quality Inspector. Each runs once
+// per login, only after no other tour is up.
+
+/** A follow-up may start only when the dashboard tour has run and nothing is on screen. */
+const canStart = (key: string) => seen(tourKey()) && !seen(key) && !current;
+
+const STAGE_TOUR: DriveStep[] = [
+  {
+    element: '[data-tour="stage-rail"]',
+    popover: {
+      title: 'Stages, Yes or No',
+      description: 'Each stage carries a Yes/No pill: Yes means the stage is mandatory for every work order, No means it is skipped by default. Tap the pill to flip it. Open a stage to scan into it.',
+      side: 'right', align: 'start',
+    },
+  },
+  {
+    element: '[data-tour="stage-more"]',
+    popover: {
+      title: 'Show the optional stages',
+      description: 'Stages marked No stay tucked away to keep the list short. Click here to show or hide them.',
+      side: 'right', align: 'start',
+    },
+  },
+];
+
+const CREW_TOUR: DriveStep[] = [
+  {
+    element: '#operator-select',
+    popover: {
+      title: 'Operator',
+      description: 'The person running this stage. Every scan is stamped with the operator picked here.',
+      side: 'bottom', align: 'start',
+    },
+  },
+  {
+    element: '#supervisor-select',
+    popover: {
+      title: 'Supervisor',
+      description: 'The supervisor approving this run. Their name shows on every quality call below.',
+      side: 'bottom', align: 'start',
+    },
+  },
+  {
+    element: '#qi-select',
+    popover: {
+      title: 'Quality Inspector',
+      description: 'The inspector accountable for the quality verdict. Pick all three before the first scan.',
+      side: 'bottom', align: 'start',
+    },
+  },
+];
+
+/** Stage-list part: starts when a product's stage list is on screen, once per login. */
+export function useAutoStageTour(ready: boolean) {
+  useEffect(() => {
+    if (!ready) return;
+    const key = tourKey() + ':stages';
+    if (seen(key)) return;
+    let t: number | undefined;
+    const iv = window.setInterval(() => {
+      if (!canStart(key) || !visible('[data-tour="stage-rail"]')) return;
+      window.clearInterval(iv);
+      t = window.setTimeout(() => { if (canStart(key)) drive(STAGE_TOUR, key); }, 700);
+    }, 600);
+    return () => { window.clearInterval(iv); window.clearTimeout(t); };
+  }, [ready]);
+}
+
+const OUTPUT_TOUR: DriveStep[] = [
+  {
+    element: '[data-tour="active-product"]',
+    popover: {
+      title: 'Output at a glance',
+      description: 'This card tracks the active product: work orders done today, how many of the target are scanned, and a progress bar filling toward 100%.',
+      side: 'left', align: 'start',
+    },
+  },
+  {
+    element: '[data-tour="sessions"]',
+    popover: {
+      title: 'Recent Scans',
+      description: 'The latest scans with their work order, status and time. A green OK means the scan passed; a red badge flags one to review.',
+      side: 'left', align: 'start',
+    },
+  },
+];
+
+/** Output part: chained after the crew part, once the first scans land. Once per login. */
+export function useAutoOutputTour(ready: boolean) {
+  useEffect(() => {
+    if (!ready) return;
+    const key = tourKey() + ':output';
+    if (seen(key)) return;
+    let t: number | undefined;
+    const iv = window.setInterval(() => {
+      // Chained: only after the crew part has run, and only once scans exist to show.
+      if (!seen(tourKey() + ':crew') || !canStart(key) || !visible('[data-tour="sessions"][data-has-scans="1"]')) return;
+      window.clearInterval(iv);
+      t = window.setTimeout(() => { if (canStart(key)) drive(OUTPUT_TOUR, key); }, 900);
+    }, 600);
+    return () => { window.clearInterval(iv); window.clearTimeout(t); };
+  }, [ready]);
+}
+
+/** Crew part: chained after the stage-list part, when the three dropdowns appear. Once per login. */
+export function useAutoCrewTour(ready: boolean) {
+  useEffect(() => {
+    if (!ready) return;
+    const key = tourKey() + ':crew';
+    if (seen(key)) return;
+    let t: number | undefined;
+    const iv = window.setInterval(() => {
+      // Chained: only after the stage-list part has run.
+      if (!seen(tourKey() + ':stages') || !canStart(key) || !visible('[data-tour="crew"]')) return;
+      window.clearInterval(iv);
+      t = window.setTimeout(() => { if (canStart(key)) drive(CREW_TOUR, key); }, 700);
+    }, 600);
+    return () => { window.clearInterval(iv); window.clearTimeout(t); };
   }, [ready]);
 }
