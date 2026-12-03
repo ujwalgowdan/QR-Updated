@@ -130,9 +130,59 @@ async def get_stage_defect_counts(
 
 @router.get("/products-today-counts")
 async def get_products_today_counts(db: Session = Depends(get_db)):
-    """Get unique work order count per product for today, based only on the last stage scans."""
+    """Get unique work order count per product for today.
+
+    A work order counts once it has been scanned at ALL of its product's
+    mandatory stages today. Products without any mandatory stages keep the
+    previous behavior: count work orders scanned at the last stage.
+    Quality status does not matter - scans are counted, not verdicts.
+    """
     today = datetime.utcnow().date()
     today_start = datetime(today.year, today.month, today.day)
+
+    # Subquery: mandatory stage assignments (product_id, stage_id)
+    mandatory_pairs = (
+        db.query(ProductStage.product_id, ProductStage.stage_id)
+        .filter(ProductStage.is_mandatory.is_(True))
+        .subquery()
+    )
+
+    # Subquery: how many mandatory stages each product has
+    mandatory_totals = (
+        db.query(
+            mandatory_pairs.c.product_id,
+            func.count().label("mandatory_total"),
+        )
+        .group_by(mandatory_pairs.c.product_id)
+        .subquery()
+    )
+
+    # Subquery: distinct mandatory stages scanned today per product/work order
+    scanned_mandatory = (
+        db.query(
+            mandatory_pairs.c.product_id,
+            ScanRecord.work_order_id.label("work_order_id"),
+            func.count(func.distinct(ScanRecord.stage_id)).label("stages_done"),
+        )
+        .join(ScanRecord, ScanRecord.stage_id == mandatory_pairs.c.stage_id)
+        .join(WorkOrder, ScanRecord.work_order_id == WorkOrder.id)
+        .filter(ScanRecord.scan_timestamp >= today_start)
+        .filter(WorkOrder.product_id == mandatory_pairs.c.product_id)
+        .group_by(mandatory_pairs.c.product_id, ScanRecord.work_order_id)
+        .subquery()
+    )
+
+    # Count work orders that have scanned every mandatory stage today, per product
+    mandatory_rows = (
+        db.query(scanned_mandatory.c.product_id, func.count())
+        .join(
+            mandatory_totals,
+            (mandatory_totals.c.product_id == scanned_mandatory.c.product_id)
+            & (scanned_mandatory.c.stages_done == mandatory_totals.c.mandatory_total),
+        )
+        .group_by(scanned_mandatory.c.product_id)
+        .all()
+    )
 
     # Subquery: find the max sequence per product
     max_seq_subq = (
@@ -155,20 +205,32 @@ async def get_products_today_counts(db: Session = Depends(get_db)):
         .subquery()
     )
 
-    # Count distinct work orders scanned at the last stage today, per product
-    rows = (
+    # Count distinct work orders scanned at the last stage today, per product.
+    # Only for products with no mandatory stages; mandatory products use the
+    # all-mandatory-stages rule above.
+    last_stage_rows = (
         db.query(last_stage_subq.c.product_id, func.count(func.distinct(ScanRecord.work_order_id)))
         .join(ScanRecord, ScanRecord.stage_id == last_stage_subq.c.stage_id)
         .join(WorkOrder, ScanRecord.work_order_id == WorkOrder.id)
         .filter(ScanRecord.scan_timestamp >= today_start)
         .filter(WorkOrder.product_id == last_stage_subq.c.product_id)
+        .filter(
+            ~last_stage_subq.c.product_id.in_(
+                db.query(ProductStage.product_id).filter(ProductStage.is_mandatory.is_(True))
+            )
+        )
         .group_by(last_stage_subq.c.product_id)
         .all()
     )
+
+    counts = {str(product_id): count for product_id, count in last_stage_rows}
+    for product_id, count in mandatory_rows:
+        counts[str(product_id)] = count
+
     return {
         "counts": [
-            {"product_id": str(product_id), "count": count}
-            for product_id, count in rows
+            {"product_id": product_id, "count": count}
+            for product_id, count in counts.items()
         ],
         "date": today.isoformat(),
     }
