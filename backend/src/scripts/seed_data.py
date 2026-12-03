@@ -7,7 +7,7 @@ sys.path.append(str(Path(__file__).parent.parent))
 
 from src.database import SessionLocal
 from src.models import ProductionStage, Operator, ReworkCost
-from src.auth.password import hash_password, verify_password
+from src.auth.password import hash_password
 import uuid
 
 
@@ -64,18 +64,9 @@ def seed_admin_user(db):
         db.commit()
         print("Created admin user (username: admin, password: changeme)")
     else:
-        # Fix admin password if it was hashed with incompatible library
-        try:
-            if not verify_password("changeme", existing.password_hash):
-                existing.password_hash = hash_password("changeme")
-                db.commit()
-                print("Fixed admin password hash (password reset to: changeme)")
-            else:
-                print("Admin user already exists, password OK")
-        except Exception:
-            existing.password_hash = hash_password("changeme")
-            db.commit()
-            print("Fixed admin password hash (password reset to: changeme)")
+        # Never touch an existing admin's password. Restarts/redeploys must
+        # not revert a password the operator changed after first login.
+        print("Admin user already exists, leaving password unchanged")
 
 
 def seed_rework_costs(db):
