@@ -116,3 +116,52 @@ export async function getFirstArticleStatus(
   });
   return response.data;
 }
+
+export async function getStageTodayTotal(
+  stageId: string,
+  productId?: string,
+): Promise<{ count: number; date: string }> {
+  const params: Record<string, unknown> = { stage_id: stageId };
+  if (productId) params.product_id = productId;
+  const response = await api.get('/session/stage-today-total', { params });
+  return response.data;
+}
+
+export interface ScanHistoryDay {
+  date: string;
+  scans: number;
+  ok: number;
+  not_ok: number;
+  first_scan: string;
+  last_scan: string;
+}
+
+export interface ScanHistoryScan {
+  id: string;
+  time: string;
+  work_order_code: string;
+  operator_name: string;
+  verdict: 'ok' | 'not_ok';
+  quality_status: string;
+}
+
+export async function getScanHistory(params: {
+  stage_id: string;
+  product_id?: string;
+  range: string;
+  from?: string;
+  to?: string;
+}): Promise<{ from: string; to: string; days: ScanHistoryDay[]; total: number }> {
+  const response = await api.get('/scan-history', { params });
+  return response.data;
+}
+
+export async function getScanHistoryDay(params: {
+  stage_id: string;
+  day: string;
+  product_id?: string;
+  limit?: number;
+}): Promise<{ day: string; total: number; scans: ScanHistoryScan[] }> {
+  const response = await api.get('/scan-history/day', { params });
+  return response.data;
+}

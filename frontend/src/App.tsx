@@ -9,6 +9,7 @@ import AppLayout from './components/layout/AppLayout.tsx';
 import LoginPage from './pages/LoginPage.tsx';
 import ScanPage from './pages/ScanPage.tsx';
 import AnalyticsPage from './pages/AnalyticsPage.tsx';
+import ScanHistoryPage from './pages/ScanHistoryPage.tsx';
 import ConfigPage from './pages/ConfigPage.tsx';
 import COPQPage from './pages/COPQPage.tsx';
 
@@ -37,6 +38,17 @@ export default function App() {
                     <ProtectedRoute allowedRoles={['supervisor', 'admin']}>
                       <AdminProtectedRoute>
                         <AnalyticsPage />
+                      </AdminProtectedRoute>
+                    </ProtectedRoute>
+                  }
+                />
+
+                <Route
+                  path="/scan-history"
+                  element={
+                    <ProtectedRoute allowedRoles={['supervisor', 'admin']}>
+                      <AdminProtectedRoute>
+                        <ScanHistoryPage />
                       </AdminProtectedRoute>
                     </ProtectedRoute>
                   }

@@ -25,6 +25,8 @@ class Operator(Base):
     full_name = Column(String(255), nullable=False)
     role = Column(String(50), nullable=False, index=True)
     station_id = Column(String(100), nullable=True)
+    # Comma-separated additional roles (operator/supervisor/quality_inspector) held by the same person; `role` stays the primary role.
+    extra_roles = Column(String(100), nullable=True)
     is_active = Column(Boolean, nullable=False, default=True, index=True)
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
     updated_at = Column(DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
@@ -35,6 +37,11 @@ class Operator(Base):
             name="check_operator_role"
         ),
     )
+
+    @property
+    def all_roles(self):
+        extras = [r for r in (self.extra_roles or "").split(",") if r]
+        return [self.role] + [r for r in extras if r != self.role]
 
     def __repr__(self):
         return f"<Operator(id={self.id}, username={self.username}, role={self.role})>"

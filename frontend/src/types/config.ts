@@ -52,6 +52,7 @@ export interface Operator {
   username: string;
   full_name: string;
   role: 'operator' | 'quality_inspector' | 'supervisor' | 'admin';
+  roles?: string[];
   station_id: string | null;
   is_active: boolean;
   created_at: string;
@@ -63,6 +64,7 @@ export interface OperatorCreate {
   password: string;
   full_name: string;
   role: 'operator' | 'quality_inspector' | 'supervisor' | 'admin';
+  extra_roles?: string[];
   station_id?: string | null;
 }
 
@@ -70,6 +72,7 @@ export interface OperatorUpdate {
   username?: string;
   full_name?: string;
   role?: 'operator' | 'quality_inspector' | 'supervisor' | 'admin';
+  extra_roles?: string[];
   station_id?: string | null;
   is_active?: boolean;
 }

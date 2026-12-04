@@ -40,6 +40,7 @@ export default function OperatorManagement() {
   const [formFullName, setFormFullName] = useState('');
   const [formRole, setFormRole] = useState<OperatorCreate['role']>('operator');
   const [formActive, setFormActive] = useState(true);
+  const [formExtraRoles, setFormExtraRoles] = useState<string[]>([]);
 
   // Filter
   const [filterRole, setFilterRole] = useState('');
@@ -68,6 +69,7 @@ export default function OperatorManagement() {
     setFormOperatorId('');
     setFormFullName('');
     setFormRole('operator');
+    setFormExtraRoles([]);
     setFormActive(true);
     setModalMode('create');
     setSelectedOp(null);
@@ -78,6 +80,7 @@ export default function OperatorManagement() {
     setFormOperatorId(op.username);
     setFormFullName(op.full_name);
     setFormRole(op.role);
+    setFormExtraRoles((op.roles ?? [op.role]).filter((r) => r !== op.role));
     setFormActive(op.is_active);
     setSelectedOp(op);
     setModalMode('edit');
@@ -99,6 +102,7 @@ export default function OperatorManagement() {
       password: operatorId,
       full_name: formFullName.trim(),
       role: formRole,
+      extra_roles: formExtraRoles.filter((r) => r !== formRole),
     };
     setSaving(true);
     setError(null);
@@ -120,6 +124,9 @@ export default function OperatorManagement() {
     if (formOperatorId.trim() && formOperatorId.trim() !== selectedOp.username) data.username = formOperatorId.trim();
     if (formFullName.trim() !== selectedOp.full_name) data.full_name = formFullName.trim();
     if (formRole !== selectedOp.role) data.role = formRole;
+    const oldExtras = (selectedOp.roles ?? [selectedOp.role]).filter((r) => r !== selectedOp.role).sort().join(',');
+    const newExtras = formExtraRoles.filter((r) => r !== formRole).sort().join(',');
+    if (oldExtras !== newExtras || formRole !== selectedOp.role) data.extra_roles = formExtraRoles.filter((r) => r !== formRole);
     if (formActive !== selectedOp.is_active) data.is_active = formActive;
     if (Object.keys(data).length === 0) { closeModal(); return; }
     setSaving(true);
@@ -219,9 +226,13 @@ export default function OperatorManagement() {
                 <td className="px-4 py-3 font-medium text-gray-700 dark:text-gray-300">{op.full_name}</td>
                 <td className="px-4 py-3 text-gray-600 dark:text-gray-400">{op.username}</td>
                 <td className="px-4 py-3 text-center">
-                  <span className={`text-xs font-medium px-2 py-0.5 rounded ${ROLE_COLORS[op.role] || 'bg-gray-100 text-gray-600'}`}>
-                    {ROLE_LABEL[op.role] || op.role}
-                  </span>
+                  <div className="flex flex-wrap justify-center gap-1">
+                    {(op.roles ?? [op.role]).map((r) => (
+                      <span key={r} className={`text-xs font-medium px-2 py-0.5 rounded ${ROLE_COLORS[r] || 'bg-gray-100 text-gray-600'}`}>
+                        {ROLE_LABEL[r] || r}
+                      </span>
+                    ))}
+                  </div>
                 </td>
                 <td className="px-4 py-3 text-right">
                   <div className="flex items-center justify-end gap-3">
@@ -310,6 +321,26 @@ export default function OperatorManagement() {
                     <option key={r.value} value={r.value}>{r.label}</option>
                   ))}
                 </select>
+              </div>
+              <div>
+                <span className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Also acts as</span>
+                <div className="flex flex-wrap gap-4">
+                  {['operator', 'supervisor', 'quality_inspector']
+                    .filter((r) => r !== formRole)
+                    .map((r) => (
+                      <label key={r} className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+                        <input
+                          type="checkbox"
+                          checked={formExtraRoles.includes(r)}
+                          onChange={(e) =>
+                            setFormExtraRoles((prev) => (e.target.checked ? [...prev, r] : prev.filter((x) => x !== r)))
+                          }
+                          className="rounded border-gray-300 text-primary focus:ring-primary"
+                        />
+                        {ROLE_LABEL[r] || r}
+                      </label>
+                    ))}
+                </div>
               </div>
               {modalMode === 'edit' && (
                 <div className="flex items-center gap-2">

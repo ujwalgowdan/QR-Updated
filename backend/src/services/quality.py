@@ -33,7 +33,7 @@ def validate_quality_inspector(db: Session, quality_inspector_id: uuid.UUID) -> 
             detail=f"Quality Inspector {quality_inspector_id} not found or inactive"
         )
 
-    if quality_inspector.role not in ['quality_inspector', 'supervisor', 'admin']:
+    if not any(r in ['quality_inspector', 'supervisor', 'admin'] for r in quality_inspector.all_roles):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail=f"Operator {quality_inspector.full_name} does not have quality inspector privileges. "

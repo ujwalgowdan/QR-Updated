@@ -6,6 +6,7 @@ import AdminPasswordModal from '../AdminPasswordModal.tsx';
 
 const ADMIN_NAV_ITEMS = [
   { path: '/analytics', label: 'Analytics' },
+  { path: '/scan-history', label: 'Scan History' },
   { path: '/copq', label: 'COPQ' },
   { path: '/config', label: 'Configuration' },
 ];

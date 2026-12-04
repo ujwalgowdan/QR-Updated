@@ -67,6 +67,7 @@ export default function ScanPage() {
   const [stages, setStages] = useState<ProductionStage[]>([]);
   const [stagesLoading, setStagesLoading] = useState(true);
   const [selectedStageId, setSelectedStageId] = useState('');
+  const [stageTodayTotal, setStageTodayTotal] = useState(0);
 
   // Pin-to-pin walkthrough: auto-starts once per login when the page settles; the header ? replays it.
   useAutoScanTour(!productsLoading);
@@ -263,6 +264,7 @@ export default function ScanPage() {
       setRecentScans([]);
       setStageTotalCount(0);
       setTodayCount(0);
+      setStageTodayTotal(0);
       return;
     }
     scanService
@@ -276,6 +278,17 @@ export default function ScanPage() {
       .getTodayCount(selectedStageId, selectedProductId || undefined)
       .then((data) => setTodayCount(data.unique_work_orders))
       .catch(() => {});
+    scanService
+      .getStageTodayTotal(selectedStageId, selectedProductId || undefined)
+      .then((data) => setStageTodayTotal(data.count))
+      .catch(() => {});
+  }, [selectedStageId, selectedProductId]);
+
+  // Remember the left-pane stage/product so Admin > Scan History can default to it
+  useEffect(() => {
+    if (selectedStageId) {
+      sessionStorage.setItem('scanHistoryDefault', JSON.stringify({ stageId: selectedStageId, productId: selectedProductId }));
+    }
   }, [selectedStageId, selectedProductId]);
 
   // Keep stage ref in sync for WebSocket callbacks
@@ -330,6 +343,7 @@ export default function ScanPage() {
       setRecentScans((prev) => [scan, ...prev].slice(0, 30));
       setStageTotalCount((prev) => prev + 1);
       setTodayCount((prev) => prev + 1);
+      setStageTodayTotal((prev) => prev + 1);
       if (scan.is_first_article) {
         setFirstArticleStages((prev) => {
           const next = new Map(prev);
@@ -814,6 +828,13 @@ export default function ScanPage() {
               )}
             </>
           )}
+        </div>
+        <div className="rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 px-4 py-3" data-testid="todays-scans-card">
+          <p className="text-xs text-gray-500 dark:text-gray-400">
+            Today&apos;s scans{selectedStageId ? ` - ${stages.find((st) => st.id === selectedStageId)?.stage_name ?? ''}` : ''}
+          </p>
+          <p className="text-2xl font-bold tabular-nums text-gray-800 dark:text-gray-100 mt-1">{selectedStageId ? stageTodayTotal : '-'}</p>
+          <p className="text-[11px] text-gray-400 mt-0.5">{selectedProduct ? selectedProduct.product_name : 'No product selected'} - resets at midnight IST</p>
         </div>
         <div data-tour="sessions" data-has-scans={recentScans.length > 0 ? '1' : undefined}>
         <SessionDisplay scans={recentScans.slice(0, 5)} highlightIds={highlightIds} totalCount={stageTotalCount} compact bare />

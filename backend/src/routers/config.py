@@ -2,7 +2,7 @@
 import re
 from fastapi import APIRouter, Depends, HTTPException, status, Query, UploadFile, File, Response
 from sqlalchemy.orm import Session
-from sqlalchemy import func
+from sqlalchemy import func, or_
 from typing import Optional, List
 from datetime import datetime, date
 from src.database import get_db
@@ -992,15 +992,31 @@ class OperatorCreateBody(BaseModel):
     password: str
     full_name: str
     role: str
+    extra_roles: Optional[list[str]] = None
     station_id: Optional[str] = None
 
 class OperatorUpdateBody(BaseModel):
     username: Optional[str] = None
     full_name: Optional[str] = None
     role: Optional[str] = None
+    extra_roles: Optional[list[str]] = None
     station_id: Optional[str] = None
     is_active: Optional[bool] = None
     password: Optional[str] = None
+
+
+_EXTRA_ROLE_CHOICES = ("operator", "supervisor", "quality_inspector")
+
+
+def _pack_extra_roles(extra, primary):
+    """Validate and store additional roles as a comma string (None when empty)."""
+    if not extra:
+        return None
+    bad = [r for r in extra if r not in _EXTRA_ROLE_CHOICES]
+    if bad:
+        raise HTTPException(status_code=422, detail=f"Invalid additional role: {bad[0]}")
+    ordered = [r for r in _EXTRA_ROLE_CHOICES if r in extra and r != primary]
+    return ",".join(ordered) or None
 
 
 def _operator_dict(o: Operator):
@@ -1009,6 +1025,7 @@ def _operator_dict(o: Operator):
         "username": o.username,
         "full_name": o.full_name,
         "role": o.role,
+        "roles": o.all_roles,
         "station_id": o.station_id,
         "is_active": o.is_active,
         "created_at": o.created_at.isoformat() if o.created_at else None,
@@ -1024,7 +1041,7 @@ async def list_operators(
 ):
     q = db.query(Operator)
     if role:
-        q = q.filter(Operator.role == role)
+        q = q.filter(or_(Operator.role == role, Operator.extra_roles.like(f"%{role}%")))
     if is_active is not None:
         q = q.filter(Operator.is_active == is_active)
     operators = q.order_by(Operator.full_name).all()
@@ -1046,6 +1063,7 @@ async def create_operator(
         password_hash=hash_password(body.password),
         full_name=body.full_name,
         role=body.role,
+        extra_roles=_pack_extra_roles(body.extra_roles, body.role),
         station_id=body.station_id,
         is_active=True,
     )
@@ -1076,6 +1094,11 @@ async def update_operator(
         o.full_name = body.full_name
     if body.role is not None:
         o.role = body.role
+    if body.extra_roles is not None or body.role is not None:
+        o.extra_roles = _pack_extra_roles(
+            body.extra_roles if body.extra_roles is not None else [r for r in (o.extra_roles or "").split(",") if r],
+            o.role,
+        )
     if body.station_id is not None:
         o.station_id = body.station_id
     if body.is_active is not None:

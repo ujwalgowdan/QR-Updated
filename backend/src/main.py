@@ -114,7 +114,7 @@ async def internal_exception_handler(request: Request, exc):
 
 
 # Include routers
-from src.routers import auth, scan, analytics, config, websocket, session, export, ai
+from src.routers import auth, scan, analytics, config, websocket, session, export, ai, scan_history
 
 app.include_router(auth.router)
 app.include_router(scan.router)
@@ -124,6 +124,7 @@ app.include_router(websocket.router)
 app.include_router(session.router)
 app.include_router(export.router)
 app.include_router(ai.router)
+app.include_router(scan_history.router)
 
 
 # Application startup event
