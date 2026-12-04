@@ -90,35 +90,38 @@ describe('BarcodeInput', () => {
 });
 
 // Clipped-scan regression: scanner dropped the first char ("INNOT" -> "INOT").
-// Format enforcement is server-side now (the backend auto-corrects a single
-// collapsed repeat and rejects the rest), so BarcodeInput passes every
-// length-valid code through and only guards length locally.
-describe('BarcodeInput code handling', () => {
+describe('BarcodeInput format validation', () => {
+  const PATTERN = String.raw`INNOT IND \d{7} TLC:\d{3}-\d{4}-REV[A-Z]`;
   const GOOD = 'INNOT IND 0038219 TLC:305-4726-REVD';
   const CLIPPED = 'INOT IND 0038219 TLC:305-4726-REVD';
 
-  function Harness({ onScan }: { onScan: (b: string) => void }) {
+  function Harness({ onScan, pattern }: { onScan: (b: string) => void; pattern?: string | null }) {
     const [value, setValue] = useState('');
-    return <BarcodeInput value={value} onChange={setValue} onScan={onScan} />;
+    return <BarcodeInput value={value} onChange={setValue} onScan={onScan} pattern={pattern} />;
   }
 
-  async function scan(code: string) {
+  async function scan(code: string, pattern?: string | null) {
     const onScan = vi.fn();
-    render(<Harness onScan={onScan} />);
+    render(<Harness onScan={onScan} pattern={pattern} />);
     await userEvent.type(screen.getByRole('textbox'), `${code}{Enter}`);
     return onScan;
   }
 
+  it('rejects a clipped code with a clear error and does not call onScan', async () => {
+    const onScan = await scan(CLIPPED, PATTERN);
+    expect(onScan).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert')).toHaveTextContent(`Invalid work order code "${CLIPPED}"`);
+  });
+
   it('accepts a correctly formatted code', async () => {
-    const onScan = await scan(GOOD);
+    const onScan = await scan(GOOD, PATTERN);
     expect(onScan).toHaveBeenCalledWith(GOOD);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  it('passes a clipped code through for the backend to judge', async () => {
-    const onScan = await scan(CLIPPED);
+  it('keeps length-only behavior when the product has no pattern', async () => {
+    const onScan = await scan(CLIPPED, null);
     expect(onScan).toHaveBeenCalledWith(CLIPPED);
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });
 
@@ -241,4 +244,3 @@ describe('document-level scan capture (focus-independent)', () => {
     expect(onScan).not.toHaveBeenCalled();
   });
 });
-

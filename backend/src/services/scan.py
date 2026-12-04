@@ -7,14 +7,11 @@ from src.models import ScanRecord, Operator, ProductionStage, WorkOrder, Product
 from src.services.work_order import get_or_create_work_order, find_similar_work_order_code
 from src.services import quality as quality_service
 from src.schemas.scan import ScanRequest, ScanResponse, WorkOrderStatusResponse
-from src.utils.barcode import normalize_barcode, matches_code_format, recover_collapsed_repeat
+from src.utils.barcode import normalize_barcode, matches_code_format
 from src.utils.timezone import utc_to_ist
 from datetime import datetime
 import uuid
 import asyncio
-import logging
-
-logger = logging.getLogger(__name__)
 
 
 def get_required_previous_stages(db: Session, product_id, current_ps):
@@ -106,44 +103,15 @@ def process_scan(db: Session, scan_request: ScanRequest) -> ScanResponse:
 
     # Reject malformed codes (e.g. scanner clipped the first char) before anything
     # is looked up further or stored. No pattern on the product -> length-only check.
-    auto_corrected_from = None
     if product_id:
         pattern = db.query(Product.validation_regex).filter(Product.id == product_id).scalar()
         code = normalize_barcode(scan_request.barcode)
         if not matches_code_format(code, pattern):
-            recovered = recover_collapsed_repeat(code, pattern)
-            if not recovered:
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail=f"Invalid work order code '{code}': "
-                           f"does not match the expected format for this product. Please rescan."
-                )
-            # Tablet keyboard layers collapse fast repeated keystrokes
-            # ("INNOT" arrives as "INOT") before the app can see them. Exactly
-            # one single-repeat repair matched the product pattern, so correct
-            # automatically and continue with the repaired code.
-            logger.info(
-                "Auto-corrected collapsed-repeat scan: '%s' -> '%s' "
-                "(operator=%s stage=%s product=%s)",
-                code, recovered, scan_request.operator_id,
-                scan_request.stage_id, product_id,
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Invalid work order code '{code}': "
+                       f"does not match the expected format for this product. Please rescan."
             )
-            auto_corrected_from = code
-            scan_request.barcode = recovered
-            # Re-resolve with the corrected code: the clipped lookup above
-            # used the broken code and found nothing.
-            existing_wo = db.query(WorkOrder).filter(
-                WorkOrder.work_order_code == recovered
-            ).first()
-            if not scan_request.product_id and existing_wo and existing_wo.product_id != product_id:
-                product_id = existing_wo.product_id
-                pattern = db.query(Product.validation_regex).filter(Product.id == product_id).scalar()
-                if not matches_code_format(recovered, pattern):
-                    raise HTTPException(
-                        status_code=status.HTTP_400_BAD_REQUEST,
-                        detail=f"Invalid work order code '{code}': "
-                               f"does not match the expected format for this product. Please rescan."
-                    )
 
     # Block phantom work orders from near-miss codes (one char off an existing code)
     # unless the operator explicitly confirmed creation.
@@ -241,10 +209,6 @@ def process_scan(db: Session, scan_request: ScanRequest) -> ScanResponse:
 
     quality_status = scan_request.quality_status or "ok"
 
-    correction_suffix = (
-        f" (auto-corrected from '{auto_corrected_from}')" if auto_corrected_from else ""
-    )
-
     # Check for duplicate scan at this stage BEFORE inserting.
     existing_scan = db.query(ScanRecord).filter(
         ScanRecord.work_order_id == work_order.id,
@@ -269,7 +233,7 @@ def process_scan(db: Session, scan_request: ScanRequest) -> ScanResponse:
                 requires_first_article=False,
                 quality_status=quality_status,
                 scanned_at=existing_scan.scan_timestamp,
-                message=f"Quality status updated to {quality_status.replace('_', ' ').upper()}{correction_suffix}"
+                message=f"Quality status updated to {quality_status.replace('_', ' ').upper()}"
             )
 
             # Broadcast update event via WebSocket
@@ -368,7 +332,6 @@ def process_scan(db: Session, scan_request: ScanRequest) -> ScanResponse:
         is_first_article=first_article,
         quality_status=quality_status,
         quality_inspector_id=quality_inspector.id if quality_inspector else None,
-        original_scanned_code=auto_corrected_from,
         scan_timestamp=datetime.utcnow()
     )
 
@@ -401,7 +364,7 @@ def process_scan(db: Session, scan_request: ScanRequest) -> ScanResponse:
         requires_first_article=first_article,
         quality_status=quality_status,
         scanned_at=scan_record.scan_timestamp,
-        message=message + correction_suffix
+        message=message
     )
 
     # Broadcast scan event via WebSocket (non-blocking)

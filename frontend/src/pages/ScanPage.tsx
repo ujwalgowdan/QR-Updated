@@ -711,6 +711,7 @@ export default function ScanPage() {
             onScan={handleBarcodeScanned}
             disabled={!isSetupReady || isSubmitting || flowState !== 'idle'}
             error={barcodeError}
+            pattern={products.find((p) => p.id === selectedProductId)?.validation_regex}
           />
 
           <ScanFeedback
