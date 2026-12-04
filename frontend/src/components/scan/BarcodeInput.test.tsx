@@ -156,3 +156,38 @@ describe('BarcodeInput max length', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });
+
+describe('tablet scanner robustness', () => {
+  function Controlled({ onScan }: { onScan: (code: string) => void }) {
+    const [v, setV] = useState('');
+    return <BarcodeInput value={v} onChange={setV} onScan={onScan} />;
+  }
+
+  it('shows an incomplete-scan message instead of silently dropping short codes', async () => {
+    const onScan = vi.fn();
+    render(<Controlled onScan={onScan} />);
+
+    const input = screen.getByPlaceholderText(/scan here/i);
+    await userEvent.type(input, 'INNOT IND 0038'); // 14 chars, a split scan fragment
+    await new Promise((r) => setTimeout(r, 400)); // past the 300ms inactivity window
+
+    expect(onScan).not.toHaveBeenCalled();
+    expect(await screen.findByText(/incomplete scan/i)).toBeInTheDocument();
+  });
+
+  it('keeps fast scans working: full code flushed after the inactivity window', async () => {
+    const onScan = vi.fn();
+    render(<Controlled onScan={onScan} />);
+
+    const input = screen.getByPlaceholderText(/scan here/i);
+    await userEvent.type(input, 'INNOT IND 0038696 TLC:306-4726-REVD');
+    await new Promise((r) => setTimeout(r, 400));
+
+    expect(onScan).toHaveBeenCalledWith('INNOT IND 0038696 TLC:306-4726-REVD');
+  });
+
+  it('marks the input inputMode=none so tablets suppress the on-screen keyboard', () => {
+    render(<BarcodeInput value="" onChange={vi.fn()} onScan={vi.fn()} />);
+    expect(screen.getByPlaceholderText(/scan here/i)).toHaveAttribute('inputmode', 'none');
+  });
+});

@@ -13,7 +13,11 @@ interface BarcodeInputProps {
 const MIN_LENGTH = 20;
 const MAX_LENGTH = 50; // matches work_orders.work_order_code varchar(50)
 const REFOCUS_INTERVAL_MS = 2000;
-const SCAN_INACTIVITY_MS = 80;
+// Time without keystrokes after which the buffer is treated as a complete
+// scan. 300ms (was 80ms): tablets route scanner keystrokes through the IME,
+// which delivers them in laggy batches with gaps well over 80ms, so scans
+// were being flushed mid-code and silently discarded.
+const SCAN_INACTIVITY_MS = 300;
 
 /** True when no pattern is set, or the code fully matches it. Bad pattern = treat as unset. */
 function matchesCodeFormat(code: string, pattern?: string | null): boolean {
@@ -67,6 +71,10 @@ export default function BarcodeInput({
       }
     } else if (cleaned.length > MAX_LENGTH) {
       setFormatError(`Code too long (${cleaned.length}/${MAX_LENGTH} max characters). Please rescan.`);
+    } else if (cleaned.length > 0) {
+      // Never drop a partial scan silently: on tablets a split scan used to
+      // vanish with no feedback at all.
+      setFormatError(`Incomplete scan - only ${cleaned.length} of ${MIN_LENGTH}+ characters captured. Please rescan.`);
     }
     onChange('');
   };
@@ -145,6 +153,13 @@ export default function BarcodeInput({
           disabled={disabled}
           placeholder="Scan here"
           autoComplete="off"
+          autoCapitalize="off"
+          autoCorrect="off"
+          spellCheck={false}
+          // No on-screen keyboard on tablets: it intercepts hardware scanner
+          // keystrokes and delivers them in slow batches. Hardware keys still
+          // reach the field; manual entry uses a physical keyboard.
+          inputMode="none"
           className={`w-full px-4 py-3 text-lg font-mono border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent disabled:bg-gray-100 dark:disabled:bg-gray-600 disabled:cursor-not-allowed dark:bg-gray-700 dark:text-gray-200 ${
             error || formatError || isInvalid ? 'border-danger' : 'border-gray-300 dark:border-gray-600'
           }`}
