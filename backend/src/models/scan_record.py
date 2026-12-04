@@ -34,6 +34,9 @@ class ScanRecord(Base):
     supervisor_id = Column(GUID, ForeignKey('operators.id', ondelete='SET NULL'), nullable=True)
     quality_inspector_id = Column(GUID, ForeignKey('operators.id', ondelete='SET NULL'), nullable=True)
     previous_quality_status = Column(String(50), nullable=True)
+    # Audit trail for backend auto-correction of a collapsed repeated
+    # character: the raw code the scanner sent. NULL on normal scans.
+    original_scanned_code = Column(String(60), nullable=True)
     scan_timestamp = Column(DateTime, nullable=False, default=datetime.utcnow, index=True)
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
 

@@ -6,8 +6,6 @@ interface BarcodeInputProps {
   onScan: (barcode: string) => void;
   disabled?: boolean;
   error?: string;
-  /** Product's validation_regex (full match on the normalized code). Empty = length-only. */
-  pattern?: string | null;
 }
 
 const MIN_LENGTH = 20;
@@ -18,16 +16,6 @@ const REFOCUS_INTERVAL_MS = 2000;
 // which delivers them in laggy batches with gaps well over 80ms, so scans
 // were being flushed mid-code and silently discarded.
 const SCAN_INACTIVITY_MS = 300;
-
-/** True when no pattern is set, or the code fully matches it. Bad pattern = treat as unset. */
-function matchesCodeFormat(code: string, pattern?: string | null): boolean {
-  if (!pattern) return true;
-  try {
-    return new RegExp(`^(?:${pattern})$`).test(code);
-  } catch {
-    return true; // ponytail: backend rejects uncompilable patterns on save and still enforces
-  }
-}
 
 function normalize(raw: string): string {
   return raw
@@ -44,7 +32,6 @@ export default function BarcodeInput({
   onScan,
   disabled = false,
   error,
-  pattern,
 }: BarcodeInputProps) {
   const [formatError, setFormatError] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
@@ -60,15 +47,15 @@ export default function BarcodeInput({
 
   const emitScan = (raw: string) => {
     const cleaned = normalize(raw);
-    if (cleaned.length >= MIN_LENGTH && cleaned.length <= MAX_LENGTH) {
-      if (matchesCodeFormat(cleaned, pattern)) {
-        setFormatError('');
-        onScan(cleaned);
-      } else {
-        setFormatError(`Invalid work order code "${cleaned}" — does not match the expected format. Please rescan.`);
-      }
-    } else if (cleaned.length > MAX_LENGTH) {
+    if (cleaned.length > MAX_LENGTH) {
       setFormatError(`Code too long (${cleaned.length}/${MAX_LENGTH} max characters). Please rescan.`);
+    } else if (cleaned.length >= MIN_LENGTH) {
+      // Format enforcement lives in the backend: it validates against the
+      // product's pattern and auto-corrects a single collapsed repeated
+      // character, so every length-valid code is sent through. A genuinely
+      // invalid code comes back as a 400 shown in the scan feedback.
+      setFormatError('');
+      onScan(cleaned);
     } else if (cleaned.length > 0) {
       // Never drop a partial scan silently: on tablets a split scan used to
       // vanish with no feedback at all.

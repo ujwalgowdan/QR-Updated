@@ -57,3 +57,24 @@ def is_one_insert_or_delete_apart(a: str, b: str) -> bool:
     while i < len(a) and a[i] == b[i]:
         i += 1
     return a[i:] == b[i + 1:]
+
+
+def recover_collapsed_repeat(code, pattern):
+    """Return ``code`` with exactly one character re-doubled when that is the
+    UNIQUE repair that makes it match ``pattern``; otherwise None.
+
+    Tablet keyboard layers collapse fast repeated keystrokes ("INNOT" arrives
+    as "INOT") before the browser ever sees them, so no input-side handling
+    can prevent it. The repair is only offered when unambiguous: zero or two
+    or more distinct doubled candidates matching means None.
+    """
+    if not pattern or not code:
+        return None
+    candidates = set()
+    for i in range(len(code)):
+        candidate = code[:i] + code[i] + code[i:]
+        if re.fullmatch(pattern, candidate):
+            candidates.add(candidate)
+    if len(candidates) == 1:
+        return candidates.pop()
+    return None

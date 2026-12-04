@@ -73,10 +73,35 @@ def test_matches_code_format():
     assert matches_code_format(CLIPPED, "")
 
 
-def test_clipped_code_rejected_and_not_stored(db):
+def test_clipped_code_auto_corrected_and_audited(db, monkeypatch):
+    from src.services import serial_number
+    _c = iter(range(1, 1000))
+    monkeypatch.setattr(serial_number, "generate_serial_number", lambda _db: next(_c))
+    """A single collapsed repeat (INOT -> INNOT) is corrected automatically;
+    the raw scanned code is kept on the scan record for audit."""
+    from src.models import ScanRecord
+
     op, stage, product = _setup(db, PATTERN)
-    detail = _format_error(db, op, stage, product, CLIPPED)
-    assert detail is not None and CLIPPED in detail
+    from src.schemas.scan import ScanRequest as SR
+    qi = Operator(id=uuid.uuid4(), username="qi", password_hash="x", full_name="QI", role="quality_inspector")
+    db.add(qi)
+    db.commit()
+    response = process_scan(db, SR(
+        barcode=CLIPPED, stage_id=stage.id, operator_id=op.id,
+        product_id=product.id, quality_inspector_id=qi.id,
+    ))
+    wo = db.query(WorkOrder).one()
+    assert wo.work_order_code == GOOD
+    assert response.barcode == GOOD
+    assert CLIPPED in response.message and "auto-corrected" in response.message
+    scan = db.query(ScanRecord).one()
+    assert scan.original_scanned_code == CLIPPED
+
+
+def test_unrecoverable_code_still_rejected_and_not_stored(db):
+    op, stage, product = _setup(db, PATTERN)
+    detail = _format_error(db, op, stage, product, "XXXX IND 0038219 TLC:305-4726-REVD")
+    assert detail is not None
     assert db.query(WorkOrder).count() == 0
 
 

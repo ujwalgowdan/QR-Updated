@@ -73,11 +73,11 @@ def test_incident_with_pattern(monkeypatch):
     db = _db(monkeypatch)
     op, qi, product, (stage,) = _setup(db, PATTERN, 1)
 
-    with pytest.raises(HTTPException) as e:          # clipped first scan
-        _scan(db, op, qi, product, stage, CLIPPED)
-    assert e.value.status_code == 400 and CLIPPED in e.value.detail
+    _scan(db, op, qi, product, stage, CLIPPED)        # clipped first scan auto-corrected to GOOD
 
-    _scan(db, op, qi, product, stage, GOOD)           # correct rescan accepted once
+    with pytest.raises(HTTPException) as e:           # correct rescan = duplicate at this stage
+        _scan(db, op, qi, product, stage, GOOD)
+    assert e.value.status_code == 409
 
     with pytest.raises(HTTPException) as e:           # another rescan of the same code
         _scan(db, op, qi, product, stage, GOOD)
