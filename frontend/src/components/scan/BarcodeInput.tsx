@@ -58,10 +58,8 @@ export default function BarcodeInput({
     }
   };
 
-  const flushScan = () => {
-    clearTimer();
-    const cleaned = normalize(bufferRef.current);
-    bufferRef.current = '';
+  const emitScan = (raw: string) => {
+    const cleaned = normalize(raw);
     if (cleaned.length >= MIN_LENGTH && cleaned.length <= MAX_LENGTH) {
       if (matchesCodeFormat(cleaned, pattern)) {
         setFormatError('');
@@ -78,6 +76,72 @@ export default function BarcodeInput({
     }
     onChange('');
   };
+
+  const flushScan = () => {
+    clearTimer();
+    const raw = bufferRef.current;
+    bufferRef.current = '';
+    emitScan(raw);
+  };
+
+  // Always point at the latest emitScan so the document-level listener below
+  // can stay registered without losing its buffer to re-renders.
+  const emitScanRef = useRef(emitScan);
+  emitScanRef.current = emitScan;
+
+  // Document-level scan capture: a scanner types into whatever has focus,
+  // and on tablets the first keystrokes of a burst are lost when this field
+  // is between focuses (after a scan, a dialog, a tap elsewhere). Buffer
+  // printable keys at the document level so focus loss cannot eat the start
+  // of a scan. Skipped while the operator uses another form control or a
+  // dialog is open, and while this field itself has focus (its own handlers
+  // cover that case).
+  useEffect(() => {
+    if (disabled) return;
+
+    let docBuffer = '';
+    let docTimer: ReturnType<typeof setTimeout> | null = null;
+    const clearDocTimer = () => {
+      if (docTimer !== null) {
+        clearTimeout(docTimer);
+        docTimer = null;
+      }
+    };
+    const flushDoc = () => {
+      clearDocTimer();
+      const raw = docBuffer;
+      docBuffer = '';
+      if (raw) emitScanRef.current(raw);
+    };
+
+    const onKeyDown = (e: globalThis.KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const active = document.activeElement;
+      if (active === inputRef.current) return;
+      if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.tagName === 'SELECT')) return;
+      if (document.querySelector('[role="dialog"], [aria-modal="true"]')) return;
+
+      if (e.key === 'Enter') {
+        if (docBuffer) {
+          e.preventDefault();
+          flushDoc();
+        }
+        return;
+      }
+      if (e.key.length === 1) {
+        e.preventDefault();
+        docBuffer += e.key;
+        clearDocTimer();
+        docTimer = setTimeout(flushDoc, SCAN_INACTIVITY_MS);
+      }
+    };
+
+    document.addEventListener('keydown', onKeyDown, true);
+    return () => {
+      clearDocTimer();
+      document.removeEventListener('keydown', onKeyDown, true);
+    };
+  }, [disabled]);
 
   // Auto-focus on mount and when re-enabled
   useEffect(() => {

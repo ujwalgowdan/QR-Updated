@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi } from 'vitest';
 import { useState } from 'react';
@@ -189,5 +189,58 @@ describe('tablet scanner robustness', () => {
   it('marks the input inputMode=none so tablets suppress the on-screen keyboard', () => {
     render(<BarcodeInput value="" onChange={vi.fn()} onScan={vi.fn()} />);
     expect(screen.getByPlaceholderText(/scan here/i)).toHaveAttribute('inputmode', 'none');
+  });
+});
+
+describe('document-level scan capture (focus-independent)', () => {
+  function Controlled({ onScan }: { onScan: (code: string) => void }) {
+    const [v, setV] = useState('');
+    return <BarcodeInput value={v} onChange={setV} onScan={onScan} />;
+  }
+
+  function typeOnDocument(text: string) {
+    for (const ch of text) {
+      fireEvent.keyDown(document, { key: ch });
+    }
+  }
+
+  it('captures a full scan even when the field does not have focus', async () => {
+    const onScan = vi.fn();
+    render(<Controlled onScan={onScan} />);
+    (screen.getByPlaceholderText(/scan here/i) as HTMLElement).blur();
+
+    typeOnDocument('INNOT IND 0038696 TLC:306-4726-REVD');
+    fireEvent.keyDown(document, { key: 'Enter' });
+
+    expect(onScan).toHaveBeenCalledWith('INNOT IND 0038696 TLC:306-4726-REVD');
+  });
+
+  it('captures a scan via the inactivity window without Enter', async () => {
+    const onScan = vi.fn();
+    render(<Controlled onScan={onScan} />);
+    (screen.getByPlaceholderText(/scan here/i) as HTMLElement).blur();
+
+    typeOnDocument('INNOT IND 0038696 TLC:306-4726-REVD');
+    await new Promise((r) => setTimeout(r, 400));
+
+    expect(onScan).toHaveBeenCalledWith('INNOT IND 0038696 TLC:306-4726-REVD');
+  });
+
+  it('does not capture keystrokes while another form control has focus', async () => {
+    const onScan = vi.fn();
+    render(
+      <div>
+        <Controlled onScan={onScan} />
+        <input data-testid="other" />
+      </div>,
+    );
+    (screen.getByPlaceholderText(/scan here/i) as HTMLElement).blur();
+    screen.getByTestId('other').focus();
+
+    typeOnDocument('INNOT IND 0038696 TLC:306-4726-REVD');
+    fireEvent.keyDown(document, { key: 'Enter' });
+    await new Promise((r) => setTimeout(r, 400));
+
+    expect(onScan).not.toHaveBeenCalled();
   });
 });
